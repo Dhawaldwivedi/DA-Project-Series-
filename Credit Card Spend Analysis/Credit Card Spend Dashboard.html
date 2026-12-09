@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Credit Card Spend Dashboard</title>
+<meta name="claude:search" content="Interactive dashboard of an Indian credit card transaction dataset: total spend, average ticket, categories, card tiers, gender, cities, monthly trend and unusual transactions. Hover charts for exact figures. Also known as a card spend analytics or issuer KPI report.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--a:#257de0;--b:#f47230;--grey:#9aa5b1;--bg:#f5f6f8;--surface:#fff;--ink:#191919;--ink2:#4d5560;--ink3:#7b8490;--line:#e3e6ea;--grid:#eceef1}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--a:#338ced;--b:#e76624;--grey:#6b7480;--bg:#111317;--surface:#191c21;--ink:#efefef;--ink2:#b4bac2;--ink3:#8b929b;--line:#2b3037;--grid:#252a30}}
+:root[data-theme="dark"]{color-scheme:dark;--a:#338ced;--b:#e76624;--grey:#6b7480;--bg:#111317;--surface:#191c21;--ink:#efefef;--ink2:#b4bac2;--ink3:#8b929b;--line:#2b3037;--grid:#252a30}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+.app{max-width:1180px;margin:0 auto;padding:0 16px 56px}
+.top{padding:24px 0 8px;position:relative}
+h1{font-size:26px;line-height:1.2;margin:0 0 6px;text-wrap:balance;font-weight:600}
+.top p{margin:0;color:var(--ink2);font-size:13.5px;max-width:78ch}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px;position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}
+button{font:inherit;cursor:pointer}
+.nav button,.toggle button,.sortb{border:1px solid var(--line);background:var(--surface);color:var(--ink2);padding:5px 11px;border-radius:999px;font-size:13px}
+.nav button:hover,.toggle button:hover,.sortb:hover{border-color:var(--a);color:var(--ink)}
+.toggle button.on,.sortb.on{background:var(--a);border-color:var(--a);color:#fff}
+button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.toggle{display:inline-flex;gap:6px}.ctl{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:18px 0 10px}
+.kpi,.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.kpi{padding:14px 16px}.kpi-l{font-size:12px;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+.kpi-v{font-size:24px;font-weight:600;margin-top:2px}.kpi-v.sm{font-size:21px}.kpi-s{font-size:12.5px;color:var(--ink2);margin-top:2px}
+.dq{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px;color:var(--ink2);margin-bottom:6px}
+.sec{margin-top:36px;scroll-margin-top:64px}
+.sec-h{display:flex;gap:14px;align-items:flex-start;margin-bottom:12px}
+.qn{background:var(--a);color:#fff;border-radius:8px;min-width:40px;height:30px;display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;margin-top:2px}
+h2{font-size:19px;margin:0;line-height:1.3;text-wrap:balance;font-weight:600}.sec-h p{margin:2px 0 0;color:var(--ink2);font-size:13.5px}
+.find{margin:0 0 14px;padding-left:20px;max-width:100ch;color:var(--ink)}.find li{margin:5px 0}
+.card{padding:14px 16px;margin-bottom:14px;min-width:0}
+.card-h h3{margin:0;font-size:14.5px;font-weight:600}.card-h p{margin:2px 0 8px;font-size:12.5px;color:var(--ink2)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start}
+.grid2>.card{margin-bottom:0}.grid2{margin-bottom:14px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:6px 0 8px;font-size:12.5px;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:6px}
+.frame{position:relative;width:100%}svg{display:block;overflow:visible}
+.grid{stroke:var(--grid);stroke-width:1}.base{stroke:var(--ink3);stroke-width:1}
+.ax{font-size:11.5px;fill:var(--ink3)}.ax.lab{fill:var(--ink);font-size:12.5px}.ax.val{fill:var(--ink2);font-weight:600}
+.mark{cursor:default}rect.mark:hover{opacity:.82}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--surface);padding:8px 10px;border-radius:8px;font-size:12px;z-index:9;min-width:140px;max-width:240px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.tip-t{font-weight:600;margin-bottom:3px}.tip-r{display:flex;justify-content:space-between;gap:12px}
+.scroll{overflow:auto}.tbl,.heat{border-collapse:collapse;width:100%;font-size:13px}
+.tbl th,.tbl td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.tbl th{position:sticky;top:0;background:var(--surface);color:var(--ink3);font-weight:500;font-size:12px}
+.n{text-align:right!important}
+.heat th{font-weight:500;font-size:12px;color:var(--ink2);padding:6px}.heat td{padding:10px 6px;text-align:center;border:2px solid var(--surface);border-radius:4px;font-size:13px}
+.heat tbody th{text-align:right}.heat-tip{font-size:12.5px;color:var(--ink2);margin-top:8px;min-height:20px}
+.gcards{display:grid;grid-template-columns:1fr 1fr;gap:14px}.gc{padding:6px 2px}
+.note{font-size:12px;color:var(--ink3);margin:8px 0 0}
+@media(max-width:520px){h1{font-size:22px}.gcards{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style></head>
+<body><div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script>window.__DATA__={"meta": {"start": "2013-10-04", "end": "2015-05-26", "n": 26052, "total": 4074833373.0, "nulls": 0, "dups": 0, "ncities": 986, "small": 868, "months": 20}, "overall_fence": {"low": -149274.375, "high": 454444.625, "n": 229}, "q1": {"total": 4074833373.0, "n": 26052, "mean": 156411.5374251497, "median": 153106.5, "max": 998077.0, "min": 1005.0}, "hist": [{"x0": 1005.0, "x1": 25931.8, "count": 2180}, {"x0": 25931.8, "x1": 50858.6, "count": 2141}, {"x0": 50858.6, "x1": 75785.4, "count": 2087}, {"x0": 75785.4, "x1": 100712.2, "count": 2117}, {"x0": 100712.2, "x1": 125639.0, "count": 2135}, {"x0": 125639.0, "x1": 150565.8, "count": 2140}, {"x0": 150565.8, "x1": 175492.6, "count": 2154}, {"x0": 175492.6, "x1": 200419.4, "count": 2173}, {"x0": 200419.4, "x1": 225346.19999999998, "count": 2182}, {"x0": 225346.19999999998, "x1": 250273.0, "count": 2168}, {"x0": 250273.0, "x1": 275199.8, "count": 2128}, {"x0": 275199.8, "x1": 300126.6, "count": 2149}, {"x0": 300126.6, "x1": 325053.39999999997, "count": 8}, {"x0": 325053.39999999997, "x1": 349980.2, "count": 15}, {"x0": 349980.2, "x1": 374907.0, "count": 8}, {"x0": 374907.0, "x1": 399833.8, "count": 11}, {"x0": 399833.8, "x1": 424760.6, "count": 15}, {"x0": 424760.6, "x1": 449687.39999999997, "count": 10}, {"x0": 449687.39999999997, "x1": 474614.2, "count": 10}, {"x0": 474614.2, "x1": 499541.0, "count": 17}, {"x0": 499541.0, "x1": 524467.8, "count": 8}, {"x0": 524467.8, "x1": 549394.6, "count": 9}, {"x0": 549394.6, "x1": 574321.4, "count": 16}, {"x0": 574321.4, "x1": 599248.2, "count": 7}, {"x0": 599248.2, "x1": 624175.0, "count": 11}, {"x0": 624175.0, "x1": 649101.7999999999, "count": 8}, {"x0": 649101.7999999999, "x1": 674028.6, "count": 11}, {"x0": 674028.6, "x1": 698955.4, "count": 13}, {"x0": 698955.4, "x1": 723882.2, "count": 8}, {"x0": 723882.2, "x1": 748809.0, "count": 8}, {"x0": 748809.0, "x1": 773735.7999999999, "count": 9}, {"x0": 773735.7999999999, "x1": 798662.6, "count": 10}, {"x0": 798662.6, "x1": 823589.4, "count": 11}, {"x0": 823589.4, "x1": 848516.2, "count": 10}, {"x0": 848516.2, "x1": 873443.0, "count": 11}, {"x0": 873443.0, "x1": 898369.7999999999, "count": 11}, {"x0": 898369.7999999999, "x1": 923296.6, "count": 7}, {"x0": 923296.6, "x1": 948223.4, "count": 9}, {"x0": 948223.4, "x1": 973150.2, "count": 8}, {"x0": 973150.2, "x1": 998077.0, "count": 19}], "cat": [{"name": "Bills", "total": 907072473.0, "n": 5078, "avg": 178627.89936983064, "share": 22.26035741756452}, {"name": "Food", "total": 824724009.0, "n": 5463, "avg": 150965.40527182867, "share": 20.23945358022864}, {"name": "Fuel", "total": 789135821.0, "n": 5257, "avg": 150111.43637055354, "share": 19.366088101389465}, {"name": "Entertainment", "total": 726437536.0, "n": 4762, "avg": 152548.83158336833, "share": 17.82741696417337}, {"name": "Grocery", "total": 718207923.0, "n": 4754, "avg": 151074.44741270508, "share": 17.62545501268525}, {"name": "Travel", "total": 109255611.0, "n": 738, "avg": 148042.83333333334, "share": 2.6812289239587517}], "tier": [{"name": "Gold", "total": 984539536.0, "n": 6367, "avg": 154631.62179990576}, {"name": "Platinum", "total": 1007639019.0, "n": 6398, "avg": 157492.81322288216}, {"name": "Signature", "total": 1013041105.0, "n": 6447, "avg": 157133.7218861486}, {"name": "Silver", "total": 1069613713.0, "n": 6840, "avg": 156376.27383040937}], "tier_mix": {"rows": ["Gold", "Platinum", "Signature", "Silver"], "cols": ["Bills", "Entertainment", "Food", "Fuel", "Grocery", "Travel"], "vals": [[22.907556248711174, 17.619248050186986, 19.679905876324298, 19.73957519162542, 16.885746780208528, 3.1679678529435913], [22.034438207875713, 18.420161833768766, 20.872436064328312, 19.25981004512887, 17.006171532545626, 2.4069823163527175], [22.32046368937813, 17.634919266183182, 20.359273970427882, 18.537992789542336, 18.432846809310863, 2.7145034751576045], [21.82053699979069, 17.64294452346835, 20.044706644481845, 19.906724120318007, 18.125042026270282, 2.4600456856708233]]}, "tier_gap": 1.8293056023756138, "gender": [{"name": "Female", "total": 2205311030.0, "n": 13680, "avg": 161206.9466374269}, {"name": "Male", "total": 1869522343.0, "n": 12372, "avg": 151109.14508567733}], "g_gap": 6.682455615789662, "gender_cat": [{"name": "Bills", "Female": 202809.60454545455, "Male": 147446.80072137062}, {"name": "Entertainment", "Female": 150446.028942953, "Male": 154656.93986543315}, {"name": "Food", "Female": 150337.7420318725, "Male": 151736.73194614443}, {"name": "Fuel", "Female": 149897.75353458157, "Male": 150323.25757575757}, {"name": "Grocery", "Female": 150595.96293245468, "Male": 151573.91444539983}, {"name": "Travel", "Female": 147402.45382585752, "Male": 148718.8885793872}], "cities": [{"name": "Greater Mumbai", "total": 576751476.0, "n": 3493, "avg": 165116.36873747496, "share": 14.15398921147493, "metro": true}, {"name": "Bengaluru", "total": 572326739.0, "n": 3552, "avg": 161128.02336711713, "share": 14.045402268280677, "metro": true}, {"name": "Ahmedabad", "total": 567794310.0, "n": 3491, "avg": 162645.1761672873, "share": 13.9341724685536, "metro": true}, {"name": "Delhi", "total": 556929212.0, "n": 3482, "avg": 159945.2073520965, "share": 13.667533393886336, "metro": true}, {"name": "Kolkata", "total": 115466943.0, "n": 773, "avg": 149375.08796895214, "share": 2.833660482047888, "metro": false}, {"name": "Lucknow", "total": 115334476.0, "n": 759, "avg": 151955.83135704874, "share": 2.830409625193771, "metro": false}, {"name": "Chennai", "total": 114730600.0, "n": 774, "avg": 148230.74935400518, "share": 2.815589976272632, "metro": false}, {"name": "Hyderabad", "total": 114493477.0, "n": 784, "avg": 146037.5982142857, "share": 2.809770768999736, "metro": false}, {"name": "Surat", "total": 114486151.0, "n": 749, "avg": 152852.00400534045, "share": 2.8095909825071512, "metro": false}, {"name": "Kanpur", "total": 114370532.0, "n": 764, "avg": 149699.64921465967, "share": 2.806753590412395, "metro": false}, {"name": "Jaipur", "total": 111136855.0, "n": 752, "avg": 147788.3710106383, "share": 2.7273963086784607, "metro": false}, {"name": "Pune", "total": 109313930.0, "n": 747, "avg": 146337.25568942438, "share": 2.6826601235848866, "metro": false}, {"name": "Bathinda", "total": 2767609.0, "n": 14, "avg": 197686.35714285713, "share": 0.06791956251115154, "metro": false}, {"name": "Udaipur", "total": 2498194.0, "n": 15, "avg": 166546.26666666666, "share": 0.0613078811161489, "metro": false}, {"name": "Ramnagar", "total": 2448619.0, "n": 19, "avg": 128874.68421052632, "share": 0.06009126695154315, "metro": false}], "metro_share": 55.80109734219554, "monthly": [{"month": "2013-10", "total": 207360092.0, "n": 1291, "mom": null, "partial": true}, {"month": "2013-11", "total": 192015963.0, "n": 1257, "mom": -7.399750285604623, "partial": false}, {"month": "2013-12", "total": 214267829.0, "n": 1379, "mom": 11.588550062371628, "partial": false}, {"month": "2014-01", "total": 207650982.0, "n": 1345, "mom": -3.0881196822132306, "partial": false}, {"month": "2014-02", "total": 189220180.0, "n": 1191, "mom": -8.875855930216602, "partial": false}, {"month": "2014-03", "total": 203233307.0, "n": 1314, "mom": 7.405725435838817, "partial": false}, {"month": "2014-04", "total": 208284732.0, "n": 1295, "mom": 2.4855300907936417, "partial": false}, {"month": "2014-05", "total": 201762312.0, "n": 1321, "mom": -3.131492134526692, "partial": false}, {"month": "2014-06", "total": 191321039.0, "n": 1239, "mom": -5.175036356641272, "partial": false}, {"month": "2014-07", "total": 197981416.0, "n": 1310, "mom": 3.481256967248636, "partial": false}, {"month": "2014-08", "total": 218453126.0, "n": 1393, "mom": 10.340217992985767, "partial": false}, {"month": "2014-09", "total": 209561433.0, "n": 1321, "mom": -4.070297899971454, "partial": false}, {"month": "2014-10", "total": 212485915.0, "n": 1374, "mom": 1.3955249103493106, "partial": false}, {"month": "2014-11", "total": 212092005.0, "n": 1365, "mom": -0.18538169929992465, "partial": false}, {"month": "2014-12", "total": 202667586.0, "n": 1323, "mom": -4.443552221593638, "partial": false}, {"month": "2015-01", "total": 223558574.0, "n": 1377, "mom": 10.308006530457225, "partial": false}, {"month": "2015-02", "total": 194292444.0, "n": 1242, "mom": -13.091034477613018, "partial": false}, {"month": "2015-03", "total": 206821139.0, "n": 1308, "mom": 6.448369654560526, "partial": false}, {"month": "2015-04", "total": 208110002.0, "n": 1292, "mom": 0.6231775950136242, "partial": false}, {"month": "2015-05", "total": 173693297.0, "n": 1115, "mom": -16.537746705706148, "partial": true}], "wk": [{"name": "Weekday", "total": 2890375036.0, "n": 18504, "avg": 156202.71487246, "daily": 6753212.70093458}, {"name": "Weekend", "total": 1184458337.0, "n": 7548, "avg": 156923.46807101218, "daily": 6886385.680232558}], "outliers": [{"name": "Bills", "flagged": 220, "pct": 4.332414336352895}, {"name": "Entertainment", "flagged": 0, "pct": 0.0}, {"name": "Food", "flagged": 0, "pct": 0.0}, {"name": "Fuel", "flagged": 0, "pct": 0.0}, {"name": "Grocery", "flagged": 0, "pct": 0.0}, {"name": "Travel", "flagged": 0, "pct": 0.0}], "n_out": 220, "out_gender": {"Female": 220}, "gender_ex_bills": {"Female": 150210.3106284658, "Male": 151909.13324798108}, "out_amount_sum": 161849049.0, "bills_ex_out": {"Female": 158403.94696969696, "Male": 147446.80072137062}, "n_top1": 263, "top1_city": [{"name": "Bengaluru", "count": 47}, {"name": "Other cities", "count": 46}, {"name": "Greater Mumbai", "count": 42}, {"name": "Ahmedabad", "count": 41}, {"name": "Delhi", "count": 32}, {"name": "Kanpur", "count": 10}, {"name": "Pune", "count": 8}, {"name": "Jaipur", "count": 8}, {"name": "Kolkata", "count": 7}, {"name": "Surat", "count": 7}, {"name": "Hyderabad", "count": 7}, {"name": "Lucknow", "count": 6}, {"name": "Chennai", "count": 2}], "top_flagged": [{"city": "Greater Mumbai", "date": "2014-10-14", "card": "Platinum", "cat": "Bills", "gender": "Female", "amount": 998077.0}, {"city": "Delhi", "date": "2013-10-27", "card": "Gold", "cat": "Bills", "gender": "Female", "amount": 996754.0}, {"city": "Ahmedabad", "date": "2015-04-17", "card": "Gold", "cat": "Bills", "gender": "Female", "amount": 996291.0}, {"city": "Ahmedabad", "date": "2014-08-27", "card": "Platinum", "cat": "Bills", "gender": "Female", "amount": 995634.0}, {"city": "Delhi", "date": "2014-06-07", "card": "Signature", "cat": "Bills", "gender": "Female", "amount": 994537.0}, {"city": "Greater Mumbai", "date": "2014-09-06", "card": "Signature", "cat": "Bills", "gender": "Female", "amount": 994184.0}, {"city": "Greater Mumbai", "date": "2014-03-22", "card": "Gold", "cat": "Bills", "gender": "Female", "amount": 991685.0}, {"city": "Greater Mumbai", "date": "2013-10-04", "card": "Gold", "cat": "Bills", "gender": "Female", "amount": 990700.0}, {"city": "Bengaluru", "date": "2015-01-18", "card": "Platinum", "cat": "Bills", "gender": "Female", "amount": 987935.0}, {"city": "Greater Mumbai", "date": "2015-03-30", "card": "Gold", "cat": "Bills", "gender": "Female", "amount": 986379.0}, {"city": "Bengaluru", "date": "2014-03-06", "card": "Signature", "cat": "Bills", "gender": "Female", "amount": 984466.0}, {"city": "Bengaluru", "date": "2015-01-19", "card": "Platinum", "cat": "Bills", "gender": "Female", "amount": 983839.0}, {"city": "Delhi", "date": "2015-02-15", "card": "Signature", "cat": "Bills", "gender": "Female", "amount": 981404.0}, {"city": "Ahmedabad", "date": "2015-03-25", "card": "Gold", "cat": "Bills", "gender": "Female", "amount": 980146.0}, {"city": "Greater Mumbai", "date": "2014-06-15", "card": "Gold", "cat": "Bills", "gender": "Female", "amount": 978989.0}, {"city": "Greater Mumbai", "date": "2013-10-22", "card": "Signature", "cat": "Bills", "gender": "Female", "amount": 978301.0}, {"city": "Bengaluru", "date": "2015-05-19", "card": "Signature", "cat": "Bills", "gender": "Female", "amount": 977951.0}, {"city": "Delhi", "date": "2014-04-18", "card": "Gold", "cat": "Bills", "gender": "Female", "amount": 974384.0}, {"city": "Delhi", "date": "2014-10-18", "card": "Gold", "cat": "Bills", "gender": "Female", "amount": 973519.0}, {"city": "Bengaluru", "date": "2013-10-13", "card": "Signature", "cat": "Bills", "gender": "Female", "amount": 973026.0}, {"city": "Bengaluru", "date": "2014-08-05", "card": "Platinum", "cat": "Bills", "gender": "Female", "amount": 965721.0}, {"city": "Delhi", "date": "2013-11-18", "card": "Signature", "cat": "Bills", "gender": "Female", "amount": 963751.0}, {"city": "Ahmedabad", "date": "2014-06-12", "card": "Gold", "cat": "Bills", "gender": "Female", "amount": 958047.0}, {"city": "Ahmedabad", "date": "2014-02-04", "card": "Silver", "cat": "Bills", "gender": "Female", "amount": 955468.0}, {"city": "Ahmedabad", "date": "2015-03-24", "card": "Platinum", "cat": "Bills", "gender": "Female", "amount": 954660.0}], "box": [{"name": "Bills", "min": 1026.0, "q1": 78831.75, "med": 160551.0, "q3": 237895.5, "max": 474729.0, "nout": 220}, {"name": "Entertainment", "min": 1061.0, "q1": 77749.25, "med": 153994.5, "q3": 228414.75, "max": 299936.0, "nout": 0}, {"name": "Food", "min": 1018.0, "q1": 75862.5, "med": 151679.0, "q3": 225387.5, "max": 299837.0, "nout": 0}, {"name": "Fuel", "min": 1038.0, "q1": 77405.0, "med": 149629.0, "q3": 224409.0, "max": 299905.0, "nout": 0}, {"name": "Grocery", "min": 1005.0, "q1": 75648.25, "med": 152157.5, "q3": 225550.5, "max": 299920.0, "nout": 0}, {"name": "Travel", "min": 1070.0, "q1": 73909.0, "med": 146947.0, "q3": 221778.75, "max": 299618.0, "nout": 0}]};</script>
+<script>(function(){
+const {useState,useRef,useLayoutEffect,useMemo}=React;
+const h=React.createElement;
+const D=window.__DATA__;
+
+/* ---------- formatting ---------- */
+const fmtN=n=>Math.round(n).toLocaleString('en-US');
+const rs=n=>'Rs '+fmtN(n);
+const cr=(n,d=2)=>(n/1e7).toFixed(d);
+const pc=(n,d=1)=>n.toFixed(d)+'%';
+const sg=(n,d=1)=>(n>=0?'+':'')+n.toFixed(d)+'%';
+const short=n=>n>=1e7?(n/1e7).toFixed(n%1e7?1:0)+' Cr':n>=1e5?(n/1e5).toFixed(n%1e5?1:0)+'L':n>=1e3?(n/1e3).toFixed(0)+'k':String(Math.round(n));
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mlabel=m=>MONTHS[+m.slice(5)-1]+' '+m.slice(2,4);
+const mlong=m=>MONTHS[+m.slice(5)-1]+' '+m.slice(0,4);
+
+function niceTicks(lo,hi,count){
+  const raw=(hi-lo)/count, p=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/p;
+  const step=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p;
+  const a=Math.floor(lo/step)*step, t=[];
+  for(let v=a;v<hi+step-1e-9;v+=step){t.push(+v.toFixed(6)); if(v>=hi-1e-9)break;}
+  return t;
+}
+
+/* ---------- hooks / shared pieces ---------- */
+function useWidth(){
+  const ref=useRef(null); const [w,setW]=useState(560);
+  useLayoutEffect(()=>{
+    const el=ref.current; if(!el) return;
+    const f=()=>setW(Math.max(240,el.clientWidth||560)); f();
+    const ro=new ResizeObserver(f); ro.observe(el); return ()=>ro.disconnect();
+  },[]);
+  return [ref,w];
+}
+function Tip({tip,w}){
+  const left=Math.min(Math.max(tip.x+14,4),Math.max(4,w-190));
+  return h('div',{className:'tip',style:{left,top:Math.max(4,tip.y-12)}},
+    h('div',{className:'tip-t'},tip.title),
+    (tip.rows||[]).map((r,i)=>h('div',{className:'tip-r',key:i},h('span',null,r[0]),h('b',null,r[1]))));
+}
+function Frame({children}){
+  const [ref,w]=useWidth(); const [tip,setTip]=useState(null);
+  return h('div',{ref,className:'frame'},children(w,setTip),tip&&h(Tip,{tip,w}));
+}
+const place=(e)=>{const r=e.currentTarget.closest('svg').getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};};
+function Legend({items}){
+  return h('div',{className:'legend'},items.map(i=>h('span',{key:i.label},h('i',{style:{background:i.color,borderRadius:i.round?'50%':'2px'}}),i.label)));
+}
+function Card({title,sub,children,legend,id,wide}){
+  return h('div',{className:'card'+(wide?' wide':''),id},
+    h('div',{className:'card-h'},h('h3',null,title),sub&&h('p',null,sub)),
+    legend&&h(Legend,{items:legend}), children);
+}
+function Toggle({value,onChange,options,label}){
+  return h('div',{className:'toggle',role:'group','aria-label':label},options.map(o=>
+    h('button',{key:o.v,type:'button',className:value===o.v?'on':'',onClick:()=>onChange(o.v),'aria-pressed':value===o.v},o.l)));
+}
+
+/* ---------- vertical (grouped) bars; also used for histogram ---------- */
+function VBars({data,series,xLabel,tipFn,fmtY=short,height=280,labelEvery=1,gap=0.25,yLabel,rotate=false,extra}){
+  return h(Frame,null,(w,setTip)=>{
+    const m={l:52,r:12,t:12,b:rotate?58:34}, pw=w-m.l-m.r, ph=height-m.t-m.b;
+    const mx=Math.max(...data.flatMap(d=>series.map(s=>d[s.k])));
+    const tk=niceTicks(0,mx*1.04,4), top=tk[tk.length-1];
+    const y=v=>m.t+ph-(v/top)*ph;
+    const bw=pw/data.length, g=series.length, inner=bw*(1-gap), sw=inner/g;
+    return h('svg',{width:w,height,role:'img','aria-label':yLabel||'chart'},
+      tk.map(t=>h('g',{key:t},h('line',{x1:m.l,x2:w-m.r,y1:y(t),y2:y(t),className:'grid'}),
+        h('text',{x:m.l-8,y:y(t)+4,textAnchor:'end',className:'ax'},fmtY(t)))),
+      data.map((d,i)=>h('g',{key:i},
+        series.map((s,j)=>{
+          const x=m.l+i*bw+(bw-inner)/2+j*sw, bh=Math.max(0,ph-(y(d[s.k])-m.t));
+          return h('rect',{key:s.k,x:x+(g>1?1:0),y:y(d[s.k]),width:Math.max(1,sw-(g>1?2:0)),height:bh,rx:Math.min(3,sw/3),fill:s.color,className:'mark',
+            onMouseMove:e=>{const p=place(e);setTip(tipFn(d,s,p));},onMouseLeave:()=>setTip(null)});
+        }),
+        i%labelEvery===0&&(rotate
+          ?h('text',{x:m.l+i*bw+bw/2,y:height-m.b+14,textAnchor:'end',transform:`rotate(-40 ${m.l+i*bw+bw/2} ${height-m.b+14})`,className:'ax'},xLabel(d))
+          :h('text',{x:m.l+i*bw+bw/2,y:height-m.b+18,textAnchor:'middle',className:'ax'},xLabel(d))))),
+      h('line',{x1:m.l,x2:w-m.r,y1:m.t+ph,y2:m.t+ph,className:'base'}),
+      extra&&extra({m,pw,ph,w,y,top}));
+  });
+}
+
+/* ---------- histogram with mean/median lines ---------- */
+function Hist(){
+  const H=D.hist, mean=D.q1.mean, med=D.q1.median;
+  return h(Frame,null,(w,setTip)=>{
+    const height=300, m={l:52,r:14,t:26,b:38}, pw=w-m.l-m.r, ph=height-m.t-m.b;
+    const x0=H[0].x0, x1=H[H.length-1].x1, mx=Math.max(...H.map(b=>b.count));
+    const tk=niceTicks(0,mx*1.05,4), top=tk[tk.length-1];
+    const X=v=>m.l+(v-x0)/(x1-x0)*pw, Y=v=>m.t+ph-(v/top)*ph, bw=pw/H.length;
+    const xt=[0,2e5,4e5,6e5,8e5,1e6].filter(v=>v>=x0&&v<=x1);
+    const lines=[{v:mean,c:'var(--b)',l:'Mean',d:'5 3'},{v:med,c:'var(--ink3)',l:'Median',d:'2 3'}];
+    return h('svg',{width:w,height,role:'img','aria-label':'Histogram of transaction amount'},
+      tk.map(t=>h('g',{key:t},h('line',{x1:m.l,x2:w-m.r,y1:Y(t),y2:Y(t),className:'grid'}),h('text',{x:m.l-8,y:Y(t)+4,textAnchor:'end',className:'ax'},fmtN(t)))),
+      H.map((b,i)=>h('rect',{key:i,x:m.l+i*bw+0.5,y:Y(b.count),width:Math.max(1,bw-1),height:m.t+ph-Y(b.count),rx:1.5,fill:'var(--a)',className:'mark',
+        onMouseMove:e=>{const p=place(e);setTip({...p,title:rs(b.x0)+' to '+rs(b.x1),rows:[['Transactions',fmtN(b.count)],['Share',pc(b.count/D.meta.n*100,2)]]});},
+        onMouseLeave:()=>setTip(null)})),
+      h('line',{x1:m.l,x2:w-m.r,y1:m.t+ph,y2:m.t+ph,className:'base'}),
+      xt.map(v=>h('text',{key:v,x:X(v),y:height-m.b+18,textAnchor:'middle',className:'ax'},v===0?'0':short(v))),
+      lines.map((L,i)=>h('g',{key:L.l},h('line',{x1:X(L.v),x2:X(L.v),y1:m.t-6,y2:m.t+ph,stroke:L.c,strokeWidth:2,strokeDasharray:L.d}),
+        h('text',{x:X(L.v)+(i?-6:6),y:m.t-10,textAnchor:i?'end':'start',className:'ax',fill:'var(--ink2)'},L.l+' '+fmtN(L.v)))),
+      h('text',{x:m.l+pw/2,y:height-4,textAnchor:'middle',className:'ax'},'Amount (Rs)'));
+  });
+}
+
+/* ---------- horizontal bars ---------- */
+function HBars({data,val,label,color,fmt,tipFn,rowH=30,labelW=118,valueText}){
+  return h(Frame,null,(w,setTip)=>{
+    const m={l:labelW,r:78,t:4,b:22}, height=m.t+m.b+data.length*rowH, pw=w-m.l-m.r;
+    const mx=Math.max(...data.map(d=>d[val])), tk=niceTicks(0,mx*1.02,4), top=tk[tk.length-1], X=v=>m.l+v/top*pw;
+    return h('svg',{width:w,height,role:'img','aria-label':'Bar chart'},
+      tk.map(t=>h('g',{key:t},h('line',{x1:X(t),x2:X(t),y1:m.t,y2:height-m.b,className:'grid'}),h('text',{x:X(t),y:height-6,textAnchor:'middle',className:'ax'},fmt(t)))),
+      data.map((d,i)=>{const y=m.t+i*rowH, bh=rowH-10, wv=Math.max(1,X(d[val])-m.l);
+        return h('g',{key:i,className:'mark',
+          onMouseMove:e=>setTip(tipFn(d,place(e))),onMouseLeave:()=>setTip(null)},
+          h('rect',{x:0,y,width:w,height:rowH,fill:'transparent'}),
+          h('text',{x:m.l-8,y:y+rowH/2+4,textAnchor:'end',className:'ax lab'},label(d)),
+          h('rect',{x:m.l,y:y+5,width:wv,height:bh,rx:3,fill:color(d)}),
+          h('text',{x:m.l+wv+6,y:y+rowH/2+4,className:'ax val'},(valueText||fmt)(d[val])));}),
+      h('line',{x1:m.l,x2:m.l,y1:m.t,y2:height-m.b,className:'base'}));
+  });
+}
+
+/* ---------- heatmap ---------- */
+function Heatmap({rows,cols,vals}){
+  const flat=vals.flat(), lo=Math.min(...flat), hi=Math.max(...flat);
+  const [tip,setTip]=useState(null);
+  return h('div',{className:'heat-wrap'},
+    h('div',{className:'scroll'},h('table',{className:'heat'},
+      h('thead',null,h('tr',null,h('th',null,''),cols.map(c=>h('th',{key:c},c)))),
+      h('tbody',null,rows.map((r,i)=>h('tr',{key:r},h('th',null,r),vals[i].map((v,j)=>{
+        const a=0.12+0.78*(v-lo)/(hi-lo);
+        return h('td',{key:j,style:{background:`rgba(37,125,224,${a.toFixed(3)})`,color:a>0.55?'#fff':'var(--ink)'},
+          onMouseEnter:()=>setTip(`${r} · ${cols[j]}: ${v.toFixed(1)}% of ${r} card spend`),onMouseLeave:()=>setTip(null)},v.toFixed(1));
+      }))))),
+    ),
+    h('div',{className:'heat-tip','aria-live':'polite'},tip||'Hover a cell for detail. Each row sums to 100%.'));
+}
+
+/* ---------- monthly line ---------- */
+function Monthly({metric}){
+  const M=D.monthly;
+  return h(Frame,null,(w,setTip)=>{
+    const [hi,setHi]=useState(null);
+    const height=300, m={l:56,r:16,t:16,b:56}, pw=w-m.l-m.r, ph=height-m.t-m.b;
+    const val=d=>metric==='spend'?d.total/1e7:d.n;
+    const vs=M.map(val), tk=niceTicks(Math.min(...vs)*0.97,Math.max(...vs)*1.02,4), lo=tk[0], top=tk[tk.length-1];
+    const X=i=>m.l+(i+0.5)/M.length*pw, Y=v=>m.t+ph-(v-lo)/(top-lo)*ph;
+    const path=M.map((d,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(val(d)).toFixed(1)).join('');
+    const fmtV=metric==='spend'?v=>v.toFixed(1):v=>fmtN(v);
+    const onMove=e=>{const p=place(e);const i=Math.max(0,Math.min(M.length-1,Math.floor((p.x-m.l)/pw*M.length)));const d=M[i];
+      setHi(i);setTip({...p,title:mlong(d.month)+(d.partial?' (possibly partial)':''),rows:[['Spend','Rs '+cr(d.total)+' Cr'],['Transactions',fmtN(d.n)],['MoM change',d.mom==null?'n/a':sg(d.mom)]]});};
+    return h('svg',{width:w,height,role:'img','aria-label':'Monthly spend'},
+      tk.map(t=>h('g',{key:t},h('line',{x1:m.l,x2:w-m.r,y1:Y(t),y2:Y(t),className:'grid'}),h('text',{x:m.l-8,y:Y(t)+4,textAnchor:'end',className:'ax'},fmtV(t)))),
+      h('path',{d:path,fill:'none',stroke:'var(--a)',strokeWidth:2,strokeLinejoin:'round'}),
+      M.map((d,i)=>h('circle',{key:i,cx:X(i),cy:Y(val(d)),r:d.partial?5:(hi===i?5:3.5),fill:d.partial?'var(--b)':'var(--a)',stroke:'var(--surface)',strokeWidth:2})),
+      hi!=null&&h('line',{x1:X(hi),x2:X(hi),y1:m.t,y2:m.t+ph,stroke:'var(--ink3)',strokeWidth:1,strokeDasharray:'3 3'}),
+      M.map((d,i)=>(i%2===0||w>760)&&h('text',{key:i,x:X(i),y:height-m.b+16,textAnchor:'end',transform:`rotate(-45 ${X(i)} ${height-m.b+16})`,className:'ax'},mlabel(d.month))),
+      h('text',{x:14,y:m.t+ph/2,textAnchor:'middle',transform:`rotate(-90 14 ${m.t+ph/2})`,className:'ax'},metric==='spend'?'Rs crore':'Transactions'),
+      h('rect',{x:m.l,y:m.t,width:pw,height:ph,fill:'transparent',onMouseMove:onMove,onMouseLeave:()=>{setHi(null);setTip(null);}}));
+  });
+}
+
+/* ---------- box plot ---------- */
+function BoxPlot(){
+  const B=D.box, pts=D.top_flagged;
+  return h(Frame,null,(w,setTip)=>{
+    const height=340, m={l:62,r:14,t:14,b:34}, pw=w-m.l-m.r, ph=height-m.t-m.b;
+    const tk=niceTicks(0,1.02e6,5), top=tk[tk.length-1], Y=v=>m.t+ph-v/top*ph, bw=pw/B.length, bx=Math.min(54,bw*0.5);
+    return h('svg',{width:w,height,role:'img','aria-label':'Amount by category box plot'},
+      tk.map(t=>h('g',{key:t},h('line',{x1:m.l,x2:w-m.r,y1:Y(t),y2:Y(t),className:'grid'}),h('text',{x:m.l-8,y:Y(t)+4,textAnchor:'end',className:'ax'},t===0?'0':short(t)))),
+      B.map((b,i)=>{const cx=m.l+(i+0.5)*bw;
+        return h('g',{key:b.name,className:'mark',onMouseMove:e=>setTip({...place(e),title:b.name,rows:[['Upper whisker',rs(b.max)],['Q3',rs(b.q3)],['Median',rs(b.med)],['Q1',rs(b.q1)],['Lower whisker',rs(b.min)],['IQR outliers',fmtN(b.nout)]]}),onMouseLeave:()=>setTip(null)},
+          h('line',{x1:cx,x2:cx,y1:Y(b.max),y2:Y(b.min),stroke:'var(--ink3)',strokeWidth:1.5}),
+          h('rect',{x:cx-bx/2,y:Y(b.q3),width:bx,height:Y(b.q1)-Y(b.q3),rx:3,fill:'var(--a)',fillOpacity:0.28,stroke:'var(--a)',strokeWidth:1.5}),
+          h('line',{x1:cx-bx/2,x2:cx+bx/2,y1:Y(b.med),y2:Y(b.med),stroke:'var(--a)',strokeWidth:2.5}),
+          h('text',{x:cx,y:height-m.b+18,textAnchor:'middle',className:'ax'},b.name));}),
+      pts.map((p,k)=>{const i=B.findIndex(b=>b.name===p.cat), cx=m.l+(i+0.5)*bw+((k%5)-2)*5;
+        return h('circle',{key:k,cx,cy:Y(p.amount),r:4,fill:'var(--b)',stroke:'var(--surface)',strokeWidth:1.5,
+          onMouseMove:e=>setTip({...place(e),title:p.city,rows:[['Amount',rs(p.amount)],['Date',p.date],['Card',p.card],['Category',p.cat],['Gender',p.gender]]}),onMouseLeave:()=>setTip(null)});}),
+      h('line',{x1:m.l,x2:w-m.r,y1:m.t+ph,y2:m.t+ph,className:'base'}));
+  });
+}
+
+/* ---------- tables ---------- */
+function Table({cols,rows,maxH}){
+  return h('div',{className:'scroll',style:maxH?{maxHeight:maxH}:null},h('table',{className:'tbl'},
+    h('thead',null,h('tr',null,cols.map(c=>h('th',{key:c.h,className:c.n?'n':''},c.h)))),
+    h('tbody',null,rows.map((r,i)=>h('tr',{key:i},cols.map(c=>h('td',{key:c.h,className:c.n?'n':''},c.f(r))))))));
+}
+function Kpi({label,value,sub}){return h('div',{className:'kpi'},h('div',{className:'kpi-l'},label),h('div',{className:'kpi-v'},value),sub&&h('div',{className:'kpi-s'},sub));}
+function Finding({children}){return h('ul',{className:'find'},children.map((c,i)=>h('li',{key:i},c)));}
+function Section({id,n,title,question,children}){
+  return h('section',{id,className:'sec'},h('div',{className:'sec-h'},h('span',{className:'qn'},n),h('div',null,h('h2',null,title),h('p',null,question))),children);
+}
+
+/* ---------- derived figures (computed from the data, no typed numbers) ---------- */
+const meta=D.meta, q1=D.q1;
+const cat=D.cat, topCat=cat[0], hiTicket=cat.reduce((a,b)=>b.avg>a.avg?b:a), loCat=cat.reduce((a,b)=>b.total<a.total?b:a);
+const tierHi=D.tier.reduce((a,b)=>b.avg>a.avg?b:a), tierLo=D.tier.reduce((a,b)=>b.avg<a.avg?b:a), tierTot=D.tier.reduce((a,b)=>b.total>a.total?b:a);
+const F=D.gender.find(g=>g.name==='Female'), Ma=D.gender.find(g=>g.name==='Male');
+const gcBills=D.gender_cat.find(c=>c.name==='Bills'), nFemHigher=D.gender_cat.filter(c=>c.Female>c.Male).length;
+const full=D.monthly.filter(m=>!m.partial), peak=full.reduce((a,b)=>b.total>a.total?b:a), trough=full.reduce((a,b)=>b.total<a.total?b:a);
+const wkd=D.wk[0], wke=D.wk[1];
+const billsRow=D.outliers.find(o=>o.name==='Bills'), billsBox=D.box.find(b=>b.name==='Bills');
+const othersMax=Math.max(...D.box.filter(b=>b.name!=='Bills').map(b=>b.max));
+const cityColor=d=>d.metro?'var(--a)':'var(--grey)';
+
+function App(){
+  const [mm,setMm]=useState('spend');
+  const [sortKey,setSortKey]=useState('amount'), [sortDir,setSortDir]=useState(-1);
+  const flagged=useMemo(()=>[...D.top_flagged].sort((a,b)=>(a[sortKey]>b[sortKey]?1:a[sortKey]<b[sortKey]?-1:0)*sortDir),[sortKey,sortDir]);
+  const sortBtn=(k,l)=>h('button',{type:'button',className:'sortb'+(sortKey===k?' on':''),onClick:()=>{if(sortKey===k)setSortDir(-sortDir);else{setSortKey(k);setSortDir(-1);}}},l+(sortKey===k?(sortDir<0?' ↓':' ↑'):''));
+  const go=id=>()=>document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'});
+  const nav=[['q1','Q1 Size'],['q2','Q2 Categories'],['q3','Q3 Card tier'],['q4','Q4 Gender'],['q5','Q5 Cities'],['q6','Q6 Time'],['q7','Q7 Unusual'],['limits','Limits']];
+  const pctOf=(a,b)=>a/b*100;
+
+  return h('div',{className:'app'},
+    h('header',{className:'top'},
+      h('div',null,h('h1',null,'Credit card spend analysis, India'),
+        h('p',null,`${meta.start} to ${meta.end}  ·  ${fmtN(meta.n)} transactions  ·  ${meta.ncities} cities  ·  figures computed from the transaction file with the notebook's cleaning and analysis steps`)),
+      h('nav',{className:'nav','aria-label':'Sections'},nav.map(n=>h('button',{key:n[0],type:'button',onClick:go(n[0])},n[1])))),
+
+    h('section',{className:'kpis',id:'kpis'},
+      h(Kpi,{label:'Total spend',value:'Rs '+cr(q1.total)+' Cr',sub:rs(q1.total)}),
+      h(Kpi,{label:'Transactions',value:fmtN(q1.n)}),
+      h(Kpi,{label:'Average ticket',value:rs(q1.mean)}),
+      h(Kpi,{label:'Median ticket',value:rs(q1.median)}),
+      h(Kpi,{label:'Max ticket',value:rs(q1.max),sub:'Min '+rs(q1.min)})),
+    h('div',{className:'dq'},
+      h('span',null,h('b',null,fmtN(meta.nulls)),' null values'),h('span',null,h('b',null,fmtN(meta.dups)),' duplicate rows'),
+      h('span',null,h('b',null,fmtN(D.overall_fence.n)),` rows outside the whole-column IQR fences (${fmtN(D.overall_fence.low)} to ${fmtN(D.overall_fence.high)})`),
+      h('span',null,h('b',null,fmtN(D.n_out)),' flagged within category (Q7)')),
+
+    h(Section,{id:'q1',n:'Q1',title:'How big is the spend and what is a typical transaction?',question:'Size of the book and the shape of a ticket.'},
+      h(Finding,null,[
+        `Total spend is Rs ${cr(q1.total)} crore across ${fmtN(q1.n)} transactions: an average ticket of ${rs(q1.mean)} and a median of ${rs(q1.median)}, so the mean sits only ${pc((q1.mean/q1.median-1)*100)} above the median.`,
+        `The distribution is flat from about Rs 1,000 to Rs 300,000 (each bin holds roughly ${fmtN(D.hist.slice(0,12).reduce((a,b)=>a+b.count,0)/12)} transactions on average) and then drops to a thin tail of ${fmtN(D.hist.slice(12).reduce((a,b)=>a+b.count,0))} transactions out to ${rs(q1.max)}.`]),
+      h(Card,{title:'Distribution of transaction amount',sub:'40 equal-width bins. Hover a bar for its range and count.',legend:[{label:'Transactions',color:'var(--a)'}]},h(Hist))),
+
+    h(Section,{id:'q2',n:'Q2',title:'Which categories bring the most money?',question:'Share of spend and average ticket by category.'},
+      h(Finding,null,[
+        `${topCat.name} is the largest category with ${pc(topCat.share)} of spend and also the highest average ticket (${rs(hiTicket.avg)}).`,
+        `${loCat.name} is the smallest at ${pc(loCat.share)} of spend from ${fmtN(loCat.n)} transactions. The other four categories each hold between ${pc(Math.min(...cat.filter(c=>c.name!==topCat.name&&c.name!==loCat.name).map(c=>c.share)))} and ${pc(Math.max(...cat.filter(c=>c.name!==topCat.name&&c.name!==loCat.name).map(c=>c.share)))}.`,
+        `Outside ${hiTicket.name}, average tickets are within Rs ${fmtN(Math.max(...cat.filter(c=>c.name!==hiTicket.name).map(c=>c.avg))-Math.min(...cat.filter(c=>c.name!==hiTicket.name).map(c=>c.avg)))} of each other.`]),
+      h('div',{className:'grid2'},
+        h(Card,{title:'Share of total spend (%)'},h(HBars,{data:cat,val:'share',label:d=>d.name,color:()=>'var(--a)',fmt:v=>v.toFixed(v%1?1:0),valueText:v=>v.toFixed(1)+'%',tipFn:(d,p)=>({...p,title:d.name,rows:[['Share',pc(d.share)],['Total',rs(d.total)],['Transactions',fmtN(d.n)]]})})),
+        h(Card,{title:'Average ticket (Rs)'},h(HBars,{data:cat,val:'avg',label:d=>d.name,color:()=>'var(--b)',fmt:short,valueText:v=>fmtN(v),tipFn:(d,p)=>({...p,title:d.name,rows:[['Average ticket',rs(d.avg)],['Transactions',fmtN(d.n)]]})}))),
+      h(Card,{title:'Category table'},h(Table,{cols:[{h:'Category',f:r=>r.name},{h:'Total (Rs)',n:1,f:r=>fmtN(r.total)},{h:'Transactions',n:1,f:r=>fmtN(r.n)},{h:'Avg ticket (Rs)',n:1,f:r=>fmtN(r.avg)},{h:'Share',n:1,f:r=>pc(r.share)}],rows:cat}))),
+
+    h(Section,{id:'q3',n:'Q3',title:'Does card tier change spending behaviour?',question:'Average ticket and category mix by card type.'},
+      h(Finding,null,[
+        `Average ticket differs by only ${pc(D.tier_gap)} between the highest tier (${tierHi.name}, ${rs(tierHi.avg)}) and the lowest (${tierLo.name}, ${rs(tierLo.avg)}).`,
+        `${tierTot.name} has the largest total spend (Rs ${cr(tierTot.total)} Cr) because it has the most transactions (${fmtN(tierTot.n)}), not because of a higher ticket.`,
+        `Category mix is close across tiers: ${topCat.name} is the largest share on every card type (${pc(Math.min(...D.tier_mix.vals.map(r=>r[D.tier_mix.cols.indexOf(topCat.name)])))} to ${pc(Math.max(...D.tier_mix.vals.map(r=>r[D.tier_mix.cols.indexOf(topCat.name)])))} of that card's spend).`]),
+      h('div',{className:'grid2'},
+        h(Card,{title:'Average ticket by card type (Rs)'},h(VBars,{data:D.tier,series:[{k:'avg',color:'var(--a)'}],xLabel:d=>d.name,fmtY:short,height:280,gap:0.45,
+          tipFn:(d,s,p)=>({...p,title:d.name,rows:[['Average ticket',rs(d.avg)],['Transactions',fmtN(d.n)],['Total',rs(d.total)]]})})),
+        h(Card,{title:"Category mix by card type (% of that card's spend)"},h(Heatmap,D.tier_mix))),
+      h(Card,{title:'Card type table'},h(Table,{cols:[{h:'Card type',f:r=>r.name},{h:'Total (Rs)',n:1,f:r=>fmtN(r.total)},{h:'Transactions',n:1,f:r=>fmtN(r.n)},{h:'Avg ticket (Rs)',n:1,f:r=>fmtN(r.avg)}],rows:D.tier}))),
+
+    h(Section,{id:'q4',n:'Q4',title:'Do men and women spend differently?',question:'Total, volume and average ticket by gender, then by category.'},
+      h(Finding,null,[
+        `Women's average ticket is ${sg(D.g_gap)} versus men's (${rs(F.avg)} vs ${rs(Ma.avg)}). Women account for ${pc(pctOf(F.n,meta.n))} of transactions and ${pc(pctOf(F.total,meta.total))} of spend.`,
+        `The gap comes from ${gcBills.name}: women average ${rs(gcBills.Female)} against ${rs(gcBills.Male)} for men. In the other ${D.gender_cat.length-1} categories women's average is higher in ${nFemHigher-(gcBills.Female>gcBills.Male?1:0)} of ${D.gender_cat.length-1}; excluding ${gcBills.name}, women average ${rs(D.gender_ex_bills.Female)} and men ${rs(D.gender_ex_bills.Male)} (${sg((D.gender_ex_bills.Female/D.gender_ex_bills.Male-1)*100)}).`]),
+      h('div',{className:'grid2'},
+        h('div',{className:'card gcards'},D.gender.map(g=>h('div',{key:g.name,className:'gc'},h('div',{className:'kpi-l'},g.name),h('div',{className:'kpi-v sm'},rs(g.avg)),h('div',{className:'kpi-s'},'avg ticket · '+fmtN(g.n)+' txns · Rs '+cr(g.total)+' Cr')))),
+        h(Card,{title:'Average ticket by category and gender (Rs)',legend:[{label:'Female',color:'var(--b)'},{label:'Male',color:'var(--a)'}]},
+          h(VBars,{data:D.gender_cat,series:[{k:'Female',color:'var(--b)'},{k:'Male',color:'var(--a)'}],xLabel:d=>d.name,fmtY:short,height:300,gap:0.3,rotate:true,
+            tipFn:(d,s,p)=>({...p,title:d.name+' · '+s.k,rows:[['Average ticket',rs(d[s.k])],['Female',rs(d.Female)],['Male',rs(d.Male)]]})})))),
+
+    h(Section,{id:'q5',n:'Q5',title:'Which cities drive spend?',question:`Top cities by total spend, out of ${meta.ncities}.`},
+      h(Finding,null,[
+        `The four metros (Bengaluru, Greater Mumbai, Ahmedabad, Delhi) hold ${pc(D.metro_share)} of spend; the remaining ${meta.ncities-4} cities share ${pc(100-D.metro_share)}.`,
+        `${D.cities[0].name} is the top city at ${pc(D.cities[0].share)}. The four metros sit within ${(D.cities[0].share-D.cities[3].share).toFixed(1)} percentage points of each other; the fifth city, ${D.cities[4].name}, has ${pc(D.cities[4].share)}.`]),
+      h(Card,{title:'Top 10 cities by total spend (Rs crore)',legend:[{label:'Top-4 metros',color:'var(--a)'},{label:'Other cities',color:'var(--grey)'}]},
+        h(HBars,{data:D.cities.slice(0,10),val:'total',label:d=>d.name,color:cityColor,fmt:v=>(v/1e7).toFixed(0),valueText:v=>(v/1e7).toFixed(1),labelW:128,
+          tipFn:(d,p)=>({...p,title:d.name,rows:[['Spend','Rs '+cr(d.total)+' Cr'],['Share',pc(d.share)],['Transactions',fmtN(d.n)],['Avg ticket',rs(d.avg)]]})})),
+      h(Card,{title:'Top 15 cities'},h(Table,{maxH:340,cols:[{h:'City',f:r=>r.name},{h:'Total (Rs)',n:1,f:r=>fmtN(r.total)},{h:'Transactions',n:1,f:r=>fmtN(r.n)},{h:'Avg ticket (Rs)',n:1,f:r=>fmtN(r.avg)},{h:'Share',n:1,f:r=>pc(r.share)}],rows:D.cities}))),
+
+    h(Section,{id:'q6',n:'Q6',title:'How does spend move over time?',question:'Monthly trend and weekday versus weekend. The first and last months may be partial.'},
+      h(Finding,null,[
+        `Among full months, spend peaks in ${mlong(peak.month)} (Rs ${cr(peak.total)} Cr) and is lowest in ${mlong(trough.month)} (Rs ${cr(trough.total)} Cr). Data starts ${meta.start} and ends ${meta.end}, so ${mlong(D.monthly[0].month)} and ${mlong(D.monthly[D.monthly.length-1].month)} are flagged as possibly partial.`,
+        `Weekend days average ${rs(wke.daily)} of spend per day against ${rs(wkd.daily)} on weekdays (${sg((wke.daily/wkd.daily-1)*100)}); average ticket is ${rs(wke.avg)} vs ${rs(wkd.avg)}.`]),
+      h(Card,{title:'Monthly trend',sub:'Hover for the month. The y-axis does not start at zero.',legend:[{label:'Full month',color:'var(--a)',round:1},{label:'Possibly partial month',color:'var(--b)',round:1}]},
+        h('div',{className:'ctl'},h(Toggle,{value:mm,onChange:setMm,label:'Metric',options:[{v:'spend',l:'Spend'},{v:'txns',l:'Transactions'}]})),
+        h(Monthly,{metric:mm})),
+      h('div',{className:'grid2'},
+        h(Card,{title:'Monthly table'},h(Table,{maxH:320,cols:[{h:'Month',f:r=>r.month+(r.partial?' *':'')},{h:'Total (Rs)',n:1,f:r=>fmtN(r.total)},{h:'Txns',n:1,f:r=>fmtN(r.n)},{h:'MoM',n:1,f:r=>r.mom==null?'n/a':sg(r.mom)}],rows:D.monthly})),
+        h(Card,{title:'Weekday vs weekend'},h(Table,{cols:[{h:'',f:r=>r.name},{h:'Total (Rs)',n:1,f:r=>fmtN(r.total)},{h:'Txns',n:1,f:r=>fmtN(r.n)},{h:'Avg ticket',n:1,f:r=>fmtN(r.avg)},{h:'Avg daily spend',n:1,f:r=>fmtN(r.daily)}],rows:D.wk}),h('p',{className:'note'},'* possibly partial month.'))) ),
+
+    h(Section,{id:'q7',n:'Q7',title:'Which transactions look unusual?',question:'IQR rule applied inside each category. Flagged means worth a review, not confirmed fraud.'},
+      h(Finding,null,[
+        `${fmtN(D.n_out)} transactions (${pc(D.n_out/meta.n*100,2)}) fall outside the IQR fences within their category. All ${fmtN(billsRow.flagged)} are in ${billsRow.name} (${pc(billsRow.pct,2)} of that category); the other five categories have none.`,
+        `${billsRow.name} runs up to ${rs(q1.max)}, while every other category's upper whisker stops at ${rs(othersMax)}. All ${fmtN(D.out_gender.Female||0)} flagged transactions are by women. Leaving them out, women's ${billsRow.name} average is ${rs(D.bills_ex_out.Female)} against ${rs(D.bills_ex_out.Male)} for men, so they explain part of the Q4 gap, not all of it.`,
+        `The top 1% of each category is ${fmtN(D.n_top1)} transactions, split across the four metros (${D.top1_city.filter(c=>['Bengaluru','Greater Mumbai','Ahmedabad','Delhi'].includes(c.name)).map(c=>c.name+' '+c.count).join(', ')}) and other cities (${D.top1_city.filter(c=>!['Bengaluru','Greater Mumbai','Ahmedabad','Delhi'].includes(c.name)).reduce((a,c)=>a+c.count,0)}).`]),
+      h(Card,{title:'Amount by category',sub:'Box = Q1 to Q3, line = median, whiskers = last point within the fences. Orange dots are the 25 largest flagged transactions.',legend:[{label:'Interquartile range',color:'var(--a)'},{label:'Top 25 flagged',color:'var(--b)',round:1}]},h(BoxPlot)),
+      h('div',{className:'grid2'},
+        h(Card,{title:'Flagged transactions by category'},h(Table,{cols:[{h:'Category',f:r=>r.name},{h:'Flagged',n:1,f:r=>fmtN(r.flagged)},{h:'Flagged %',n:1,f:r=>r.pct.toFixed(2)+'%'}],rows:D.outliers})),
+        h(Card,{title:'Top 1% of each category, by city group (count)'},h(HBars,{data:D.top1_city.slice(0,8),val:'count',label:d=>d.name,color:()=>'var(--a)',fmt:v=>String(Math.round(v)),rowH:26,tipFn:(d,p)=>({...p,title:d.name,rows:[['Top-1% transactions',fmtN(d.count)]]})}))),
+      h(Card,{title:'25 largest flagged transactions',sub:'Sort by clicking a column button.'},
+        h('div',{className:'ctl'},sortBtn('amount','Amount'),sortBtn('date','Date'),sortBtn('city','City')),
+        h(Table,{maxH:380,cols:[{h:'City',f:r=>r.city},{h:'Date',f:r=>r.date},{h:'Card',f:r=>r.card},{h:'Category',f:r=>r.cat},{h:'Gender',f:r=>r.gender},{h:'Amount (Rs)',n:1,f:r=>fmtN(r.amount)}],rows:flagged}))),
+
+    h('section',{id:'limits',className:'sec'},h('div',{className:'sec-h'},h('span',{className:'qn'},'!'),h('div',null,h('h2',null,'Limits of this dataset'))),
+      h('ul',{className:'find'},[
+        'One row per transaction, no customer ID, so no repeat-customer, churn or lifetime-value analysis.',
+        `About ${fmtN(meta.small)} of ${meta.ncities} cities have fewer than 10 transactions, so small-city results are unreliable.`,
+        `Only ${meta.months} months of data, so no year-on-year seasonality.`,
+        'Flagged transactions are statistical outliers, not confirmed fraud.'].map((t,i)=>h('li',{key:i},t)))));
+}
+ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+})();
+</script>
+</body></html>
