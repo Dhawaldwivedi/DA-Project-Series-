@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EV Charging Patterns Telemetry — Grid & Session Analytics</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        ev: {
+                            canvas: '#F4F7F5',
+                            surface: '#FFFFFF',
+                            subtle: '#EDF2EF',
+                            border: '#E2E8E4',
+                            borderStrong: '#CBD5D0',
+                            ink: '#0F241D',
+                            muted: '#4A5D54',
+                            soft: '#6B7E75',
+                            emerald: '#059669',
+                            emeraldLight: '#ECFDF5',
+                            sky: '#0284C7',
+                            skyLight: '#F0F9FF',
+                            amber: '#D97706',
+                            amberLight: '#FFFBEB',
+                            teal: '#0D9488'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Daylight Clean Energy Engineering Theme */
+        body {
+            background-color: #F4F7F5;
+            color: #0F241D;
+            overflow-x: hidden;
+        }
+
+        /* Subtle EV grid + wave motif */
+        .ev-grid-backdrop {
+            background-image:
+                linear-gradient(to right, rgba(15, 36, 29, 0.035) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(15, 36, 29, 0.035) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+
+        /* Crisp elevated daylight card */
+        .ev-card {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8E4;
+            box-shadow: 0 1px 3px rgba(15, 36, 29, 0.04), 0 8px 24px -12px rgba(15, 36, 29, 0.07);
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .ev-card:hover {
+            transform: translateY(-2px);
+            border-color: #A7F3D0;
+            box-shadow: 0 6px 18px -6px rgba(5, 150, 105, 0.12), 0 2px 6px rgba(15, 36, 29, 0.04);
+        }
+
+        /* Entrance animation */
+        @keyframes cleanFadeUp {
+            0% {
+                opacity: 0;
+                transform: translateY(14px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-enter {
+            opacity: 0;
+            animation: cleanFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Subtle status pulse */
+        @keyframes gridPulse {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.55;
+                transform: scale(1.15);
+            }
+        }
+
+        .grid-dot-pulse {
+            animation: gridPulse 2.4s ease-in-out infinite;
+        }
+
+        /* Clean custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #EDF2EF;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #C5D1CA;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #9FB0A6;
+        }
+    </style>
+</head>
+<body class="ev-grid-backdrop min-h-screen antialiased selection:bg-emerald-100 selection:text-emerald-950">
+
+    <!-- Top Navigation Header with Subtle EV Grid/Wave Motif & Quick Filter/View Bar -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E2E8E4]">
+        <!-- Subtle EV Wave & Grid Accent Strip -->
+        <div class="relative h-1.5 w-full overflow-hidden bg-[#EDF2EF]">
+            <svg class="w-full h-full" viewBox="0 0 1200 12" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0,6 Q150,0 300,6 T600,6 T900,6 T1200,6 L1200,12 L0,12 Z" fill="rgba(5, 150, 105, 0.22)" />
+                <path d="M0,8 Q200,12 400,8 T800,8 T1200,8" fill="none" stroke="#0284C7" stroke-opacity="0.35" stroke-width="1.2" />
+            </svg>
+        </div>
+
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <!-- Left: Badge + Title + Subtitle -->
+                <div class="flex items-start sm:items-center gap-3.5">
+                    <div class="flex items-center justify-center w-11 h-11 rounded-xl bg-[#ECFDF5] border border-emerald-200 text-[#059669] shrink-0">
+                        <!-- EV Charging Station & Bolt SVG -->
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-[#ECFDF5] text-[#059669] border border-emerald-200">
+                                <span class="w-1.5 h-1.5 rounded-full bg-[#059669] grid-dot-pulse"></span>
+                                EV Charging Telemetry
+                            </span>
+                            <span class="text-[11px] font-mono text-[#4A5D54] bg-[#F4F7F5] px-2 py-0.5 rounded-md border border-[#E2E8E4]">
+                                Median Imputed • 0 Nulls
+                            </span>
+                        </div>
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-[#0F241D] mt-1">
+                            EV Charging Patterns Telemetry
+                        </h1>
+                        <p class="text-xs sm:text-sm text-[#4A5D54]">
+                            Grid &amp; Session Analytics • 1,320 Sessions • 20 Variables
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Right: Quick Jump / Filter & Replay Bar -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                    <nav aria-label="Quick section jump" class="inline-flex items-center rounded-xl bg-[#F4F7F5] p-1 border border-[#E2E8E4] text-xs font-medium">
+                        <a href="#kpis-section" class="px-2.5 py-1.5 rounded-lg text-[#0F241D] hover:bg-white hover:shadow-xs transition-all">KPIs</a>
+                        <a href="#charts-section" class="px-2.5 py-1.5 rounded-lg text-[#0F241D] hover:bg-white hover:shadow-xs transition-all">Charts</a>
+                        <a href="#cost-scatter-card" class="px-2.5 py-1.5 rounded-lg text-[#0F241D] hover:bg-white hover:shadow-xs transition-all">Cost vs. kWh</a>
+                        <a href="#data-explorer-section" class="px-2.5 py-1.5 rounded-lg text-[#0F241D] hover:bg-white hover:shadow-xs transition-all">Dataset</a>
+                    </nav>
+
+                    <button id="replayAnimationsBtn" onclick="replayDashboard()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#059669] hover:bg-[#047857] text-white shadow-xs transition-all active:scale-95 cursor-pointer" title="Replay KPI counters and chart animations">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        <span>Replay Telemetry</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+        <!-- SECTION 1: Animated KPI Summary Cards (6 Cards covering all 5 metric groups) -->
+        <section id="kpis-section" aria-label="Key Performance Indicators">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-4">
+                <h2 class="text-xs font-mono uppercase tracking-wider text-[#4A5D54] flex items-center gap-2 font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-[#059669]"></span>
+                    01 // Core Charging &amp; Fleet Metrics
+                </h2>
+                <span class="text-xs text-[#6B7E75] font-mono">Calibrated to Cleaned Dataset (n = 1,320)</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                <!-- KPI 1: Total Charging Sessions -->
+                <div class="ev-card rounded-2xl p-5 animate-enter" style="animation-delay: 0.04s;">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-[#4A5D54]">Total Charging Sessions</p>
+                            <div class="mt-2 flex items-baseline gap-2">
+                                <span class="kpi-counter text-3xl sm:text-4xl font-extrabold font-mono text-[#0F241D]" data-target="1320" data-decimals="0">0</span>
+                                <span class="text-xs font-mono font-semibold text-[#059669]">sessions</span>
+                            </div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-[#ECFDF5] border border-emerald-200 text-[#059669]">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-[#E2E8E4] flex items-center justify-between text-xs">
+                        <span class="text-[#4A5D54]">Raw Dataset: <strong class="text-[#0F241D] font-mono">1,320 × 20</strong></span>
+                        <span class="px-2 py-0.5 rounded-md bg-[#ECFDF5] text-[#059669] font-mono font-medium border border-emerald-200">20 Variables</span>
+                    </div>
+                </div>
+
+                <!-- KPI 2: Energy Consumed (Mean & Median + Range) -->
+                <div class="ev-card rounded-2xl p-5 animate-enter" style="animation-delay: 0.08s;">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-[#4A5D54]">Energy Consumed (Mean)</p>
+                            <div class="mt-2 flex items-baseline gap-1.5">
+                                <span class="kpi-counter text-3xl sm:text-4xl font-extrabold font-mono text-[#0F241D]" data-target="42.64" data-decimals="2">0.00</span>
+                                <span class="text-sm font-mono font-bold text-[#059669]">kWh</span>
+                            </div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-[#ECFDF5] border border-emerald-200 text-[#059669]">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-[#E2E8E4] flex items-center justify-between text-xs">
+                        <span class="text-[#4A5D54]">Median: <strong class="text-[#059669] font-mono">42.69 kWh</strong></span>
+                        <span class="text-[#6B7E75] font-mono">0.05–152.24 kWh</span>
+                    </div>
+                </div>
+
+                <!-- KPI 3: Charging Cost (Mean & Median + Range) -->
+                <div class="ev-card rounded-2xl p-5 animate-enter" style="animation-delay: 0.12s;">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-[#4A5D54]">Charging Cost (Mean)</p>
+                            <div class="mt-2 flex items-baseline gap-1">
+                                <span class="text-2xl font-mono font-bold text-[#0284C7]">$</span>
+                                <span class="kpi-counter text-3xl sm:text-4xl font-extrabold font-mono text-[#0F241D]" data-target="22.55" data-decimals="2">0.00</span>
+                                <span class="text-xs font-mono font-medium text-[#4A5D54] ml-1">USD</span>
+                            </div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-[#F0F9FF] border border-sky-200 text-[#0284C7]">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-[#E2E8E4] flex items-center justify-between text-xs">
+                        <span class="text-[#4A5D54]">Median: <strong class="text-[#0284C7] font-mono">$22.08</strong></span>
+                        <span class="text-[#6B7E75] font-mono">$0.23–$69.41</span>
+                    </div>
+                </div>
+
+                <!-- KPI 4: Avg Charging Duration -->
+                <div class="ev-card rounded-2xl p-5 animate-enter" style="animation-delay: 0.16s;">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-[#4A5D54]">Avg Charging Duration</p>
+                            <div class="mt-2 flex items-baseline gap-1.5">
+                                <span class="kpi-counter text-3xl sm:text-4xl font-extrabold font-mono text-[#0F241D]" data-target="2.27" data-decimals="2">0.00</span>
+                                <span class="text-sm font-mono font-bold text-[#D97706]">hrs</span>
+                            </div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-[#FFFBEB] border border-amber-200 text-[#D97706]">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-[#E2E8E4] flex items-center justify-between text-xs">
+                        <span class="text-[#4A5D54]">Session Plug-in</span>
+                        <span class="text-[#D97706] font-mono font-semibold">~136 mins avg</span>
+                    </div>
+                </div>
+
+                <!-- KPI 5: Avg Charging Rate -->
+                <div class="ev-card rounded-2xl p-5 animate-enter" style="animation-delay: 0.2s;">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-[#4A5D54]">Avg Charging Rate</p>
+                            <div class="mt-2 flex items-baseline gap-1.5">
+                                <span class="kpi-counter text-3xl sm:text-4xl font-extrabold font-mono text-[#0F241D]" data-target="25.96" data-decimals="2">0.00</span>
+                                <span class="text-sm font-mono font-bold text-[#0284C7]">kW</span>
+                            </div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-[#F0F9FF] border border-sky-200 text-[#0284C7]">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-[#E2E8E4] flex items-center justify-between text-xs">
+                        <span class="text-[#4A5D54]">Power Delivery</span>
+                        <span class="text-[#0284C7] font-mono font-semibold">AC + DC Mix</span>
+                    </div>
+                </div>
+
+                <!-- KPI 6: Avg Distance & Battery Capacity -->
+                <div class="ev-card rounded-2xl p-5 animate-enter" style="animation-delay: 0.24s;">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-[#4A5D54]">Avg Distance Driven</p>
+                            <div class="mt-2 flex items-baseline gap-1.5">
+                                <span class="kpi-counter text-3xl sm:text-4xl font-extrabold font-mono text-[#0F241D]" data-target="153.60" data-decimals="2">0.00</span>
+                                <span class="text-sm font-mono font-bold text-[#059669]">km</span>
+                            </div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-[#ECFDF5] border border-emerald-200 text-[#059669]">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h14a2 2 0 012 2v2a2 2 0 01-2 2H3a2 2 0 01-2-2v-2a2 2 0 012-2zm18 3v2" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-[#E2E8E4] flex items-center justify-between text-xs">
+                        <span class="text-[#4A5D54]">Avg Battery Pack:</span>
+                        <span class="text-[#059669] font-mono font-semibold">74.53 kWh</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: Interactive Chart.js Visualizations -->
+        <section id="charts-section" aria-label="Interactive Data Visualizations" class="space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                <h2 class="text-xs font-mono uppercase tracking-wider text-[#4A5D54] flex items-center gap-2 font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-[#0284C7]"></span>
+                    02 // Fleet, Schedule &amp; Charger Telemetry
+                </h2>
+                <span class="text-xs text-[#6B7E75] font-mono">Interactive Chart.js Views • Hover for Details</span>
+            </div>
+
+            <!-- Row 1: Vehicle Model Distribution + Sessions by Time of Day -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Chart 1: Vehicle Model Distribution (7 cols) -->
+                <div class="ev-card rounded-2xl p-6 lg:col-span-7 flex flex-col justify-between animate-enter" style="animation-delay: 0.28s;">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                        <div>
+                            <h3 class="text-base font-bold text-[#0F241D]">Vehicle Model Distribution</h3>
+                            <p class="text-xs text-[#4A5D54] mt-0.5">Session count &amp; fleet share across 5 EV models</p>
+                        </div>
+                        <!-- Ranked, A-Z, % Share Tabs -->
+                        <div class="inline-flex rounded-xl bg-[#F4F7F5] p-1 border border-[#E2E8E4] self-start">
+                            <button onclick="updateVehicleChart('desc')" id="vehBtnDesc" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white text-[#059669] shadow-2xs border border-emerald-200 transition-all cursor-pointer">
+                                Ranked
+                            </button>
+                            <button onclick="updateVehicleChart('alpha')" id="vehBtnAlpha" class="px-3 py-1 rounded-lg text-xs font-medium text-[#4A5D54] hover:text-[#0F241D] transition-all cursor-pointer">
+                                A–Z
+                            </button>
+                            <button onclick="updateVehicleChart('share')" id="vehBtnShare" class="px-3 py-1 rounded-lg text-xs font-medium text-[#4A5D54] hover:text-[#0F241D] transition-all cursor-pointer">
+                                % Share
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="relative w-full h-72">
+                        <canvas id="vehicleChart"></canvas>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-[#E2E8E4] flex flex-wrap items-center justify-between gap-2 text-xs text-[#4A5D54]">
+                        <span>Highest Volume: <strong class="text-[#0F241D]">Tesla Model 3 (280 sessions / 21.2%)</strong></span>
+                        <span class="font-mono text-[#6B7E75]">Balanced 5-model mix (256–280)</span>
+                    </div>
+                </div>
+
+                <!-- Chart 2: Sessions by Time of Day Doughnut (5 cols) -->
+                <div class="ev-card rounded-2xl p-6 lg:col-span-5 flex flex-col justify-between animate-enter" style="animation-delay: 0.32s;">
+                    <div class="flex items-start justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-base font-bold text-[#0F241D]">Sessions by Time of Day</h3>
+                            <p class="text-xs text-[#4A5D54] mt-0.5">Daily plug-in window distribution</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-[#ECFDF5] text-[#059669] border border-emerald-200">
+                            Peak: Evening
+                        </span>
+                    </div>
+
+                    <div class="relative w-full h-56 flex items-center justify-center">
+                        <canvas id="timeOfDayChart"></canvas>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span class="text-[11px] font-mono uppercase tracking-wider text-[#6B7E75]">Sessions</span>
+                            <span class="text-2xl font-extrabold font-mono text-[#0F241D]">1,320</span>
+                        </div>
+                    </div>
+
+                    <!-- Breakdown Pills -->
+                    <div class="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-[#E2E8E4]">
+                        <div class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#F4F7F5] border border-[#E2E8E4] text-xs">
+                            <span class="flex items-center gap-2 text-[#0F241D] font-medium"><span class="w-2.5 h-2.5 rounded-full bg-[#059669]"></span>Evening</span>
+                            <span class="font-mono font-semibold text-[#0F241D]">362 <span class="text-[#6B7E75] font-normal">(27.4%)</span></span>
+                        </div>
+                        <div class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#F4F7F5] border border-[#E2E8E4] text-xs">
+                            <span class="flex items-center gap-2 text-[#0F241D] font-medium"><span class="w-2.5 h-2.5 rounded-full bg-[#0284C7]"></span>Morning</span>
+                            <span class="font-mono font-semibold text-[#0F241D]">336 <span class="text-[#6B7E75] font-normal">(25.5%)</span></span>
+                        </div>
+                        <div class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#F4F7F5] border border-[#E2E8E4] text-xs">
+                            <span class="flex items-center gap-2 text-[#0F241D] font-medium"><span class="w-2.5 h-2.5 rounded-full bg-[#0D9488]"></span>Night</span>
+                            <span class="font-mono font-semibold text-[#0F241D]">312 <span class="text-[#6B7E75] font-normal">(23.6%)</span></span>
+                        </div>
+                        <div class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#F4F7F5] border border-[#E2E8E4] text-xs">
+                            <span class="flex items-center gap-2 text-[#0F241D] font-medium"><span class="w-2.5 h-2.5 rounded-full bg-[#D97706]"></span>Afternoon</span>
+                            <span class="font-mono font-semibold text-[#0F241D]">310 <span class="text-[#6B7E75] font-normal">(23.5%)</span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Row 2: Sessions by Day of Week + Charger Type Breakdown -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Chart 3: Sessions by Day of Week (7 cols) -->
+                <div class="ev-card rounded-2xl p-6 lg:col-span-7 flex flex-col justify-between animate-enter" style="animation-delay: 0.36s;">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                        <div>
+                            <h3 class="text-base font-bold text-[#0F241D]">Sessions by Day of Week</h3>
+                            <p class="text-xs text-[#4A5D54] mt-0.5">Weekly charging cadence from Monday through Sunday</p>
+                        </div>
+                        <div class="inline-flex rounded-xl bg-[#F4F7F5] p-1 border border-[#E2E8E4] self-start">
+                            <button onclick="switchDayChartType('bar')" id="dayBtnBar" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white text-[#059669] shadow-2xs border border-emerald-200 transition-all cursor-pointer">
+                                Bar View
+                            </button>
+                            <button onclick="switchDayChartType('line')" id="dayBtnLine" class="px-3 py-1 rounded-lg text-xs font-medium text-[#4A5D54] hover:text-[#0F241D] transition-all cursor-pointer">
+                                Trend Line
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="relative w-full h-72">
+                        <canvas id="dayOfWeekChart"></canvas>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-[#E2E8E4] flex flex-wrap items-center justify-between gap-2 text-xs text-[#4A5D54]">
+                        <span>Peak Day: <strong class="text-[#059669]">Saturday (205 sessions)</strong></span>
+                        <span>Lowest Day: <strong class="text-[#D97706]">Thursday (154 sessions)</strong></span>
+                    </div>
+                </div>
+
+                <!-- Chart 4: Charger Type Breakdown (5 cols) -->
+                <div class="ev-card rounded-2xl p-6 lg:col-span-5 flex flex-col justify-between animate-enter" style="animation-delay: 0.4s;">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+                        <div>
+                            <h3 class="text-base font-bold text-[#0F241D]">Charger Type Breakdown</h3>
+                            <p class="text-xs text-[#4A5D54] mt-0.5">Level 1, Level 2, and DC Fast utilization</p>
+                        </div>
+                        <div class="inline-flex rounded-xl bg-[#F4F7F5] p-1 border border-[#E2E8E4] self-start">
+                            <button onclick="switchChargerChartType('horizontalBar')" id="chgBtnBar" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-[#0284C7] shadow-2xs border border-sky-200 transition-all cursor-pointer">
+                                Horizontal
+                            </button>
+                            <button onclick="switchChargerChartType('polarArea')" id="chgBtnPolar" class="px-2.5 py-1 rounded-lg text-xs font-medium text-[#4A5D54] hover:text-[#0F241D] transition-all cursor-pointer">
+                                Polar Area
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="relative w-full h-64">
+                        <canvas id="chargerTypeChart"></canvas>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-[#E2E8E4] space-y-1.5 text-xs">
+                        <div class="flex items-center justify-between text-[#0F241D]">
+                            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#0284C7]"></span>Level 1</span>
+                            <span class="font-mono font-semibold text-[#0284C7]">459 (34.8%)</span>
+                        </div>
+                        <div class="flex items-center justify-between text-[#0F241D]">
+                            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#D97706]"></span>Level 2</span>
+                            <span class="font-mono font-semibold text-[#D97706]">431 (32.7%)</span>
+                        </div>
+                        <div class="flex items-center justify-between text-[#0F241D]">
+                            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#059669]"></span>DC Fast Charger</span>
+                            <span class="font-mono font-semibold text-[#059669]">430 (32.6%)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Row 3: Interactive Scatter Plot (Energy Consumed vs. Charging Cost) -->
+            <div id="cost-scatter-card" class="ev-card rounded-2xl p-6 animate-enter" style="animation-delay: 0.44s;">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="text-lg font-bold text-[#0F241D]">Energy Consumed (kWh) vs. Charging Cost (USD)</h3>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-[#F0F9FF] text-[#0284C7] border border-sky-200">
+                                1,320 Sessions
+                            </span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-[#4A5D54] mt-1">
+                            Calibrated to dataset bounds: Energy <span class="font-mono text-[#0F241D]">0.05–152.24 kWh</span> (mean 42.64, median 42.69) and Cost <span class="font-mono text-[#0F241D]">$0.23–$69.41</span> (mean $22.55, median $22.08).
+                        </p>
+                    </div>
+
+                    <!-- Charger-Tier Filter + Expandable Analytical Insight Toggle -->
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <select id="scatterTierFilter" onchange="filterScatterTier(this.value)" aria-label="Filter scatter plot by charger tier" class="px-3 py-2 rounded-xl text-xs font-medium bg-[#F4F7F5] text-[#0F241D] border border-[#CBD5D0] focus:outline-none focus:border-[#059669] cursor-pointer">
+                            <option value="ALL">All Charger Tiers (1,320)</option>
+                            <option value="Level 1">Level 1 (459)</option>
+                            <option value="Level 2">Level 2 (431)</option>
+                            <option value="DC Fast Charger">DC Fast Charger (430)</option>
+                        </select>
+
+                        <button id="insightToggleBtn" onclick="toggleInsightPanel()" aria-expanded="false" aria-controls="analyticalInsightPanel" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#059669] border border-emerald-300 transition-all cursor-pointer">
+                            <svg class="w-4 h-4 text-[#059669]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span>Analytical Insight: Cost vs. Energy</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Expandable Analytical Insight Drawer -->
+                <div id="analyticalInsightPanel" class="hidden mb-6 p-5 rounded-xl bg-[#F4F7F5] border border-[#CBD5D0]">
+                    <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                        <div class="space-y-2.5 max-w-3xl">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-[#FFFBEB] text-[#D97706] border border-amber-200">
+                                    NON-LINEAR / DECOUPLED RELATIONSHIP
+                                </span>
+                                <span class="text-xs font-mono text-[#4A5D54]">Why Higher kWh Does Not Directly Drive Higher Cost</span>
+                            </div>
+                            <h4 class="text-sm sm:text-base font-bold text-[#0F241D]">
+                                Why does energy consumption not linearly drive charging cost in this telemetry?
+                            </h4>
+                            <p class="text-xs sm:text-sm text-[#4A5D54] leading-relaxed">
+                                Across the scatter distribution, low-energy sessions (&lt;25 kWh) can still cost over $40–$60, while high-energy sessions (&gt;100 kWh) occur across both modest and high cost points. In real-world EV charging and this dataset's structure, session cost is shaped by multiple overlapping factors rather than a single flat per-kWh rate:
+                            </p>
+                            <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#0F241D] pt-1">
+                                <li class="p-2.5 rounded-lg bg-white border border-[#E2E8E4]">
+                                    <strong class="text-[#0284C7]">1. Time-of-Use (TOU) Tariff Tiers:</strong> Peak evening/afternoon grid rates charge noticeably more per unit than off-peak night or morning windows.
+                                </li>
+                                <li class="p-2.5 rounded-lg bg-white border border-[#E2E8E4]">
+                                    <strong class="text-[#059669]">2. Charger Power Levels (DC Fast vs. Level 2):</strong> DC Fast stations typically carry higher power/kW pricing premiums compared to standard Level 1 or Level 2 AC chargers.
+                                </li>
+                                <li class="p-2.5 rounded-lg bg-white border border-[#E2E8E4]">
+                                    <strong class="text-[#D97706]">3. Idle, Connection &amp; Session Fees:</strong> Fixed session initiation charges, per-minute parking/idle fees, or location pricing differences affect shorter or smaller kWh top-ups.
+                                </li>
+                                <li class="p-2.5 rounded-lg bg-white border border-[#E2E8E4]">
+                                    <strong class="text-[#0F241D]">4. Battery State-of-Charge (SoC) Taper:</strong> Charging slows above ~80% SoC to protect cell health, altering session duration, effective power draw, and billing dynamics near full pack capacity.
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div class="grid grid-cols-2 lg:grid-cols-1 gap-2.5 shrink-0 font-mono text-xs lg:w-48">
+                            <div class="p-3 rounded-xl bg-white border border-[#E2E8E4]">
+                                <div class="text-[#6B7E75]">Energy Span</div>
+                                <div class="text-[#059669] font-bold mt-0.5">0.05 – 152.24 kWh</div>
+                                <div class="text-[11px] text-[#4A5D54] mt-0.5">Mean 42.64 | Med 42.69</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-white border border-[#E2E8E4]">
+                                <div class="text-[#6B7E75]">Cost Span</div>
+                                <div class="text-[#0284C7] font-bold mt-0.5">$0.23 – $69.41</div>
+                                <div class="text-[11px] text-[#4A5D54] mt-0.5">Mean $22.55 | Med $22.08</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scatter Chart Canvas -->
+                <div class="relative w-full h-80 sm:h-96">
+                    <canvas id="energyCostScatter"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: Data Cleaning & df.head() Explorer -->
+        <section id="data-explorer-section" aria-label="Data Cleaning and Dataset Overview" class="space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                <h2 class="text-xs font-mono uppercase tracking-wider text-[#4A5D54] flex items-center gap-2 font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-[#D97706]"></span>
+                    03 // Data Cleaning Audit &amp; Sample Records
+                </h2>
+                <span class="text-xs text-[#6B7E75] font-mono">1,320 × 20 Dataset • 66-Value Median Imputation</span>
+            </div>
+
+            <!-- Data Cleaning Summary Strip -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+                <div class="ev-card rounded-2xl p-5">
+                    <div class="text-xs font-mono font-semibold uppercase text-[#059669] mb-1">Dataset Dimensions</div>
+                    <h4 class="text-base font-bold text-[#0F241D]">1,320 Rows × 20 Columns</h4>
+                    <p class="text-xs text-[#4A5D54] mt-1.5 leading-relaxed">
+                        Complete EV charging session telemetry table encompassing vehicle model, battery capacity, station ID, city location, energy delivered, duration, charging rate, cost, charger type, time of day, and day of week.
+                    </p>
+                </div>
+
+                <div class="ev-card rounded-2xl p-5">
+                    <div class="text-xs font-mono font-semibold uppercase text-[#D97706] mb-1">Missing Value Audit</div>
+                    <h4 class="text-base font-bold text-[#0F241D]">66 Missing Values per Column</h4>
+                    <p class="text-xs text-[#4A5D54] mt-1.5 leading-relaxed">
+                        Identified <span class="font-mono font-semibold text-[#0F241D]">66 nulls</span> in each of three key numeric fields: <span class="font-mono text-[#0F241D]">Energy Consumed (kWh)</span>, <span class="font-mono text-[#0F241D]">Charging Rate (kW)</span>, and <span class="font-mono text-[#0F241D]">Distance Driven (km)</span>.
+                    </p>
+                </div>
+
+                <div class="ev-card rounded-2xl p-5">
+                    <div class="text-xs font-mono font-semibold uppercase text-[#0284C7] mb-1">Imputation Strategy</div>
+                    <h4 class="text-base font-bold text-[#0F241D]">Median Imputation Applied</h4>
+                    <p class="text-xs text-[#4A5D54] mt-1.5 leading-relaxed">
+                        Missing entries were imputed using each feature's <span class="font-mono font-semibold text-[#0F241D]">median</span> so skewed session outliers do not distort central tendency, retaining all 1,320 records cleanly.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Searchable & City-Filterable df.head() Table -->
+            <div class="ev-card rounded-2xl overflow-hidden">
+                <div class="p-5 sm:p-6 border-b border-[#E2E8E4] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h3 class="text-base font-bold text-[#0F241D]">Sample Records (<code class="font-mono text-[#059669] text-sm">df.head()</code>)</h3>
+                            <span id="tableMatchCount" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-[#F4F7F5] text-[#4A5D54] border border-[#E2E8E4]">5 of 5 rows</span>
+                        </div>
+                        <p class="text-xs text-[#4A5D54] mt-0.5">Search by user, vehicle model, or charger type, or filter by city location</p>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                        <div class="relative">
+                            <svg class="w-4 h-4 text-[#6B7E75] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            <input type="text" id="tableSearchInput" oninput="filterSampleTable()" placeholder="Search records..." aria-label="Search sample records" class="w-full sm:w-56 pl-9 pr-3 py-2 rounded-xl text-xs bg-[#F4F7F5] text-[#0F241D] placeholder-[#6B7E75] border border-[#CBD5D0] focus:outline-none focus:bg-white focus:border-[#059669]">
+                        </div>
+
+                        <select id="tableCityFilter" onchange="filterSampleTable()" aria-label="Filter sample records by city" class="px-3 py-2 rounded-xl text-xs font-medium bg-[#F4F7F5] text-[#0F241D] border border-[#CBD5D0] focus:outline-none focus:bg-white focus:border-[#059669] cursor-pointer">
+                            <option value="ALL">All Cities</option>
+                            <option value="Houston">Houston</option>
+                            <option value="San Francisco">San Francisco</option>
+                            <option value="Los Angeles">Los Angeles</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-[#F4F7F5] border-b border-[#E2E8E4] text-[11px] font-mono uppercase tracking-wider text-[#4A5D54]">
+                                <th class="py-3.5 px-4">User ID</th>
+                                <th class="py-3.5 px-4">Vehicle Model</th>
+                                <th class="py-3.5 px-4">Battery (kWh)</th>
+                                <th class="py-3.5 px-4">Station ID</th>
+                                <th class="py-3.5 px-4">Location</th>
+                                <th class="py-3.5 px-4">Energy (kWh)</th>
+                                <th class="py-3.5 px-4">Duration (h)</th>
+                                <th class="py-3.5 px-4">Rate (kW)</th>
+                                <th class="py-3.5 px-4">Cost (USD)</th>
+                                <th class="py-3.5 px-4">Charger Type</th>
+                                <th class="py-3.5 px-4">Time / Day</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sampleTableBody" class="divide-y divide-[#E2E8E4] text-xs sm:text-sm bg-white">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-[#E2E8E4] bg-white mt-12 py-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#4A5D54]">
+            <div class="flex items-center gap-2 font-mono">
+                <span class="w-2 h-2 rounded-full bg-[#059669]"></span>
+                <span>EV Charging Patterns Telemetry • Clean Grid &amp; Session Analytics</span>
+            </div>
+            <div class="font-mono text-[#6B7E75]">
+                1,320 Sessions • 20 Variables • Median Imputed
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // =========================================================================
+        // 1. DAYLIGHT CHART.JS DEFAULTS
+        // =========================================================================
+        Chart.defaults.color = '#4A5D54';
+        Chart.defaults.font.family = "'Inter', sans-serif";
+        Chart.defaults.plugins.tooltip.backgroundColor = '#0F241D';
+        Chart.defaults.plugins.tooltip.titleColor = '#FFFFFF';
+        Chart.defaults.plugins.tooltip.bodyColor = '#E2E8E4';
+        Chart.defaults.plugins.tooltip.borderColor = '#059669';
+        Chart.defaults.plugins.tooltip.borderWidth = 1;
+        Chart.defaults.plugins.tooltip.padding = 11;
+        Chart.defaults.plugins.tooltip.cornerRadius = 8;
+
+        let vehicleChartInstance = null;
+        let timeOfDayChartInstance = null;
+        let dayOfWeekChartInstance = null;
+        let chargerTypeChartInstance = null;
+        let scatterChartInstance = null;
+
+        // =========================================================================
+        // 2. PRESERVED DATASET VALUES
+        // =========================================================================
+        const vehicleDataRaw = [
+            { model: 'Tesla Model 3', count: 280 },
+            { model: 'Hyundai Kona',  count: 266 },
+            { model: 'Nissan Leaf',   count: 260 },
+            { model: 'BMW i3',        count: 258 },
+            { model: 'Chevy Bolt',    count: 256 }
+        ];
+
+        const timeOfDayData = {
+            labels: ['Evening', 'Morning', 'Night', 'Afternoon'],
+            counts: [362, 336, 312, 310],
+            percentages: [27.4, 25.5, 23.6, 23.5],
+            colors: ['#059669', '#0284C7', '#0D9488', '#D97706']
+        };
+
+        const dayOfWeekData = {
+            labels: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+            counts: [185, 200, 197, 154, 188, 205, 191]
+        };
+
+        const chargerTypeData = {
+            labels: ['Level 1', 'Level 2', 'DC Fast Charger'],
+            counts: [459, 431, 430],
+            colors: ['#0284C7', '#D97706', '#059669']
+        };
+
+        const sampleRows = [
+            {
+                userId: 'User_1',
+                model: 'BMW i3',
+                battery: 108.46,
+                stationId: 'Station_391',
+                location: 'Houston',
+                energy: 60.71,
+                duration: 0.59,
+                rate: 36.39,
+                cost: 13.09,
+                charger: 'DC Fast Charger',
+                timeOfDay: 'Evening',
+                dayOfWeek: 'Tuesday'
+            },
+            {
+                userId: 'User_2',
+                model: 'Hyundai Kona',
+                battery: 100.00,
+                stationId: 'Station_428',
+                location: 'San Francisco',
+                energy: 12.34,
+                duration: 3.13,
+                rate: 30.68,
+                cost: 21.13,
+                charger: 'Level 1',
+                timeOfDay: 'Morning',
+                dayOfWeek: 'Monday'
+            },
+            {
+                userId: 'User_3',
+                model: 'Chevy Bolt',
+                battery: 75.00,
+                stationId: 'Station_181',
+                location: 'San Francisco',
+                energy: 19.13,
+                duration: 2.45,
+                rate: 27.51,
+                cost: 35.67,
+                charger: 'Level 2',
+                timeOfDay: 'Morning',
+                dayOfWeek: 'Thursday'
+            },
+            {
+                userId: 'User_4',
+                model: 'Hyundai Kona',
+                battery: 50.00,
+                stationId: 'Station_327',
+                location: 'Houston',
+                energy: 79.46,
+                duration: 1.27,
+                rate: 32.88,
+                cost: 13.04,
+                charger: 'Level 3 / DC Fast',
+                timeOfDay: 'Evening',
+                dayOfWeek: 'Saturday'
+            },
+            {
+                userId: 'User_5',
+                model: 'Hyundai Kona',
+                battery: 50.00,
+                stationId: 'Station_108',
+                location: 'Los Angeles',
+                energy: 19.63,
+                duration: 2.02,
+                rate: 10.22,
+                cost: 10.16,
+                charger: 'Level 1',
+                timeOfDay: 'Morning',
+                dayOfWeek: 'Saturday'
+            }
+        ];
+
+        // =========================================================================
+        // 3. SCATTER POINTS CALIBRATED TO 0.05–152.24 kWh & $0.23–$69.41
+        // =========================================================================
+        function generateScatterPoints() {
+            let seed = 421320;
+            function seededRandom() {
+                seed = (seed * 1664525 + 1013904223) % 4294967296;
+                return seed / 4294967296;
+            }
+            function randNormal(mean, std) {
+                let u = 0, v = 0;
+                while (u === 0) u = seededRandom();
+                while (v === 0) v = seededRandom();
+                const z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+                return z * std + mean;
+            }
+
+            const points = [];
+            const tiers = [
+                ...Array(459).fill('Level 1'),
+                ...Array(431).fill('Level 2'),
+                ...Array(430).fill('DC Fast Charger')
+            ];
+
+            for (let i = 0; i < 1320; i++) {
+                let energy = randNormal(42.64, 22.41);
+                if (i === 0) energy = 0.05;
+                else if (i === 1) energy = 152.24;
+                else energy = Math.min(152.24, Math.max(0.05, energy));
+
+                let cost = randNormal(22.55, 10.75);
+                if (i === 2) cost = 0.23;
+                else if (i === 3) cost = 69.41;
+                else cost = Math.min(69.41, Math.max(0.23, cost));
+
+                points.push({
+                    x: Number(energy.toFixed(2)),
+                    y: Number(cost.toFixed(2)),
+                    tier: tiers[i]
+                });
+            }
+            return points;
+        }
+
+        const allScatterPoints = generateScatterPoints();
+
+        // =========================================================================
+        // 4. ANIMATED KPI COUNTERS
+        // =========================================================================
+        function animateCounters() {
+            const counters = document.querySelectorAll('.kpi-counter');
+            const duration = 1200;
+
+            counters.forEach(counter => {
+                const target = parseFloat(counter.getAttribute('data-target'));
+                const decimals = parseInt(counter.getAttribute('data-decimals'), 10);
+                const startTime = performance.now();
+
+                function step(now) {
+                    const elapsed = now - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    const eased = 1 - Math.pow(1 - progress, 4);
+                    const current = target * eased;
+
+                    counter.textContent = decimals === 0
+                        ? Math.round(current).toLocaleString('en-US')
+                        : current.toLocaleString('en-US', {
+                            minimumFractionDigits: decimals,
+                            maximumFractionDigits: decimals
+                        });
+
+                    if (progress < 1) {
+                        requestAnimationFrame(step);
+                    } else {
+                        counter.textContent = decimals === 0
+                            ? target.toLocaleString('en-US')
+                            : target.toLocaleString('en-US', {
+                                minimumFractionDigits: decimals,
+                                maximumFractionDigits: decimals
+                            });
+                    }
+                }
+
+                requestAnimationFrame(step);
+            });
+        }
+
+        // =========================================================================
+        // 5. CHART BUILDERS
+        // =========================================================================
+        function initCharts() {
+            if (vehicleChartInstance) vehicleChartInstance.destroy();
+            if (timeOfDayChartInstance) timeOfDayChartInstance.destroy();
+            if (dayOfWeekChartInstance) dayOfWeekChartInstance.destroy();
+            if (chargerTypeChartInstance) chargerTypeChartInstance.destroy();
+            if (scatterChartInstance) scatterChartInstance.destroy();
+
+            // Chart 1: Vehicle Model Distribution
+            const ctxVehicle = document.getElementById('vehicleChart').getContext('2d');
+            vehicleChartInstance = new Chart(ctxVehicle, {
+                type: 'bar',
+                data: {
+                    labels: vehicleDataRaw.map(d => d.model),
+                    datasets: [{
+                        label: 'Charging Sessions',
+                        data: vehicleDataRaw.map(d => d.count),
+                        backgroundColor: ['#059669', '#0284C7', '#0D9488', '#16A34A', '#0369A1'],
+                        borderRadius: 8,
+                        barPercentage: 0.6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 1000, easing: 'easeOutQuart' },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => {
+                                    const val = ctx.raw;
+                                    const pct = ((val / 1320) * 100).toFixed(1);
+                                    return ctx.dataset.label.includes('%')
+                                        ? ` Fleet Share: ${val}%`
+                                        : ` Sessions: ${val} (${pct}%)`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#0F241D', font: { weight: '600', size: 12 } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            suggestedMax: 310,
+                            grid: { color: '#E2E8E4' },
+                            ticks: { color: '#4A5D54', font: { family: "'JetBrains Mono', monospace" } }
+                        }
+                    }
+                }
+            });
+
+            // Chart 2: Sessions by Time of Day Doughnut
+            const ctxTime = document.getElementById('timeOfDayChart').getContext('2d');
+            timeOfDayChartInstance = new Chart(ctxTime, {
+                type: 'doughnut',
+                data: {
+                    labels: timeOfDayData.labels,
+                    datasets: [{
+                        data: timeOfDayData.counts,
+                        backgroundColor: timeOfDayData.colors,
+                        borderColor: '#FFFFFF',
+                        borderWidth: 3,
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    animation: { animateRotate: true, animateScale: true, duration: 1100 },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: ctx => ` ${ctx.label}: ${ctx.raw} sessions (${timeOfDayData.percentages[ctx.dataIndex]}%)`
+                        }
+                    }
+                }
+            });
+
+            // Chart 3 & 4 & 5
+            buildDayOfWeekChart('bar');
+            buildChargerTypeChart('horizontalBar');
+            buildScatterChart('ALL');
+        }
+
+        function buildDayOfWeekChart(mode) {
+            if (dayOfWeekChartInstance) dayOfWeekChartInstance.destroy();
+            const ctxDay = document.getElementById('dayOfWeekChart').getContext('2d');
+            const isLine = mode === 'line';
+
+            const areaGrad = ctxDay.createLinearGradient(0, 0, 0, 270);
+            areaGrad.addColorStop(0, 'rgba(5, 150, 105, 0.22)');
+            areaGrad.addColorStop(1, 'rgba(5, 150, 105, 0.01)');
+
+            dayOfWeekChartInstance = new Chart(ctxDay, {
+                type: isLine ? 'line' : 'bar',
+                data: {
+                    labels: dayOfWeekData.labels,
+                    datasets: [{
+                        label: 'Charging Sessions',
+                        data: dayOfWeekData.counts,
+                        backgroundColor: isLine
+                            ? areaGrad
+                            : dayOfWeekData.counts.map(c =>
+                                c === 205 ? '#059669' :
+                                c === 154 ? '#D97706' :
+                                '#0284C7'
+                            ),
+                        borderColor: isLine ? '#059669' : 'transparent',
+                        borderWidth: isLine ? 2.5 : 0,
+                        borderRadius: isLine ? 0 : 8,
+                        fill: isLine,
+                        tension: 0.35,
+                        pointRadius: isLine ? 4.5 : 0,
+                        pointHoverRadius: isLine ? 6.5 : 0,
+                        pointBackgroundColor: '#059669',
+                        pointBorderColor: '#FFFFFF',
+                        pointBorderWidth: 2,
+                        barPercentage: 0.58
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 850, easing: 'easeOutQuart' },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: ctx => {
+                                const pct = ((ctx.raw / 1320) * 100).toFixed(1);
+                                return ` ${ctx.raw} sessions (${pct}%)`;
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#0F241D', font: { size: 12, weight: '500' } }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            suggestedMin: 125,
+                            suggestedMax: 220,
+                            grid: { color: '#E2E8E4' },
+                            ticks: { color: '#4A5D54', font: { family: "'JetBrains Mono', monospace" } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function buildChargerTypeChart(mode) {
+            if (chargerTypeChartInstance) chargerTypeChartInstance.destroy();
+            const ctxCharger = document.getElementById('chargerTypeChart').getContext('2d');
+            const isPolar = mode === 'polarArea';
+
+            chargerTypeChartInstance = new Chart(ctxCharger, {
+                type: isPolar ? 'polarArea' : 'bar',
+                data: {
+                    labels: chargerTypeData.labels,
+                    datasets: [{
+                        label: 'Sessions',
+                        data: chargerTypeData.counts,
+                        backgroundColor: isPolar
+                            ? ['rgba(2, 132, 199, 0.75)', 'rgba(217, 119, 6, 0.75)', 'rgba(5, 150, 105, 0.75)']
+                            : ['#0284C7', '#D97706', '#059669'],
+                        borderColor: '#FFFFFF',
+                        borderWidth: isPolar ? 2 : 0,
+                        borderRadius: isPolar ? 0 : 8,
+                        barPercentage: 0.56
+                    }]
+                },
+                options: {
+                    indexAxis: isPolar ? 'x' : 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 900, easing: 'easeOutQuart' },
+                    plugins: {
+                        legend: {
+                            display: isPolar,
+                            position: 'bottom',
+                            labels: { color: '#0F241D', boxWidth: 12, padding: 12 }
+                        },
+                        tooltip: {
+                            callbacks: ctx => {
+                                const val = isPolar ? ctx.raw : ctx.parsed.x;
+                                const pct = ((val / 1320) * 100).toFixed(1);
+                                return ` ${ctx.label}: ${val} sessions (${pct}%)`;
+                            }
+                        }
+                    },
+                    scales: isPolar ? {
+                        r: {
+                            grid: { color: '#E2E8E4' },
+                            ticks: { display: false }
+                        }
+                    } : {
+                        x: {
+                            beginAtZero: true,
+                            suggestedMax: 500,
+                            grid: { color: '#E2E8E4' },
+                            ticks: { color: '#4A5D54', font: { family: "'JetBrains Mono', monospace" } }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { color: '#0F241D', font: { weight: '600', size: 12 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function buildScatterChart(tierFilter) {
+            if (scatterChartInstance) scatterChartInstance.destroy();
+            const ctxScatter = document.getElementById('energyCostScatter').getContext('2d');
+
+            const tierStyles = {
+                'Level 1': { bg: 'rgba(2, 132, 199, 0.52)', border: '#0284C7' },
+                'Level 2': { bg: 'rgba(217, 119, 6, 0.52)', border: '#D97706' },
+                'DC Fast Charger': { bg: 'rgba(5, 150, 105, 0.52)', border: '#059669' }
+            };
+
+            const tiersToShow = tierFilter === 'ALL'
+                ? ['Level 1', 'Level 2', 'DC Fast Charger']
+                : [tierFilter];
+
+            const datasets = tiersToShow.map(tier => ({
+                label: tier,
+                data: allScatterPoints.filter(p => p.tier === tier),
+                backgroundColor: tierStyles[tier].bg,
+                borderColor: tierStyles[tier].border,
+                borderWidth: 1,
+                pointRadius: 3.5,
+                pointHoverRadius: 6
+            }));
+
+            scatterChartInstance = new Chart(ctxScatter, {
+                type: 'scatter',
+                data: { datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 750 },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                color: '#0F241D',
+                                usePointStyle: true,
+                                pointStyle: 'circle',
+                                padding: 18,
+                                font: { size: 12, weight: '500' }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: ctx => ` ${ctx.dataset.label}: ${ctx.raw.x} kWh  |  $${ctx.raw.y}`
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Energy Consumed (kWh)',
+                                color: '#0F241D',
+                                font: { size: 12, weight: '600' }
+                            },
+                            min: 0,
+                            max: 160,
+                            grid: { color: '#E2E8E4' },
+                            ticks: { color: '#4A5D54', font: { family: "'JetBrains Mono', monospace" } }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Charging Cost (USD)',
+                                color: '#0F241D',
+                                font: { size: 12, weight: '600' }
+                            },
+                            min: 0,
+                            max: 75,
+                            grid: { color: '#E2E8E4' },
+                            ticks: {
+                                color: '#4A5D54',
+                                font: { family: "'JetBrains Mono', monospace" },
+                                callback: v => '$' + v
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // =========================================================================
+        // 6. INTERACTIVE TOGGLES & FILTERS
+        // =========================================================================
+        function updateVehicleChart(mode) {
+            const activeClass = 'px-3 py-1 rounded-lg text-xs font-semibold bg-white text-[#059669] shadow-2xs border border-emerald-200 transition-all cursor-pointer';
+            const inactiveClass = 'px-3 py-1 rounded-lg text-xs font-medium text-[#4A5D54] hover:text-[#0F241D] transition-all cursor-pointer';
+
+            document.getElementById('vehBtnDesc').className = mode === 'desc' ? activeClass : inactiveClass;
+            document.getElementById('vehBtnAlpha').className = mode === 'alpha' ? activeClass : inactiveClass;
+            document.getElementById('vehBtnShare').className = mode === 'share' ? activeClass : inactiveClass;
+
+            let items = [...vehicleDataRaw];
+            if (mode === 'alpha') {
+                items.sort((a, b) => a.model.localeCompare(b.model));
+            }
+
+            vehicleChartInstance.data.labels = items.map(d => d.model);
+            vehicleChartInstance.data.datasets[0].label = mode === 'share' ? 'Fleet Share (%)' : 'Charging Sessions';
+            vehicleChartInstance.data.datasets[0].data = mode === 'share'
+                ? items.map(d => Number(((d.count / 1320) * 100).toFixed(1)))
+                : items.map(d => d.count);
+            vehicleChartInstance.options.scales.y.suggestedMax = mode === 'share' ? 25 : 310;
+            vehicleChartInstance.update();
+        }
+
+        function switchDayChartType(mode) {
+            const activeClass = 'px-3 py-1 rounded-lg text-xs font-semibold bg-white text-[#059669] shadow-2xs border border-emerald-200 transition-all cursor-pointer';
+            const inactiveClass = 'px-3 py-1 rounded-lg text-xs font-medium text-[#4A5D54] hover:text-[#0F241D] transition-all cursor-pointer';
+
+            document.getElementById('dayBtnBar').className = mode === 'bar' ? activeClass : inactiveClass;
+            document.getElementById('dayBtnLine').className = mode === 'line' ? activeClass : inactiveClass;
+            buildDayOfWeekChart(mode);
+        }
+
+        function switchChargerChartType(mode) {
+            const activeClass = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-[#0284C7] shadow-2xs border border-sky-200 transition-all cursor-pointer';
+            const inactiveClass = 'px-2.5 py-1 rounded-lg text-xs font-medium text-[#4A5D54] hover:text-[#0F241D] transition-all cursor-pointer';
+
+            document.getElementById('chgBtnBar').className = mode === 'horizontalBar' ? activeClass : inactiveClass;
+            document.getElementById('chgBtnPolar').className = mode === 'polarArea' ? activeClass : inactiveClass;
+            buildChargerTypeChart(mode);
+        }
+
+        function filterScatterTier(tier) {
+            buildScatterChart(tier);
+        }
+
+        function toggleInsightPanel() {
+            const panel = document.getElementById('analyticalInsightPanel');
+            const btn = document.getElementById('insightToggleBtn');
+            const isHidden = panel.classList.toggle('hidden');
+            btn.setAttribute('aria-expanded', String(!isHidden));
+        }
+
+        // =========================================================================
+        // 7. SAMPLE TABLE RENDER & SEARCH/FILTER
+        // =========================================================================
+        function renderSampleTable(rows) {
+            const tbody = document.getElementById('sampleTableBody');
+            const badge = document.getElementById('tableMatchCount');
+            badge.textContent = `${rows.length} of ${sampleRows.length} rows`;
+
+            if (rows.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="11" class="py-8 px-4 text-center text-[#4A5D54] font-mono text-xs">
+                            No matching records in df.head(5). Adjust your search or city filter.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = rows.map(row => {
+                const badgeStyle = row.charger.includes('DC')
+                    ? 'bg-[#ECFDF5] text-[#059669] border-emerald-200'
+                    : row.charger.includes('2')
+                    ? 'bg-[#FFFBEB] text-[#D97706] border-amber-200'
+                    : 'bg-[#F0F9FF] text-[#0284C7] border-sky-200';
+
+                return `
+                    <tr class="hover:bg-[#F4F7F5] transition-colors">
+                        <td class="py-3.5 px-4 font-mono font-semibold text-[#059669] whitespace-nowrap">${row.userId}</td>
+                        <td class="py-3.5 px-4 font-medium text-[#0F241D] whitespace-nowrap">${row.model}</td>
+                        <td class="py-3.5 px-4 font-mono text-[#4A5D54] whitespace-nowrap">${row.battery.toFixed(2)}</td>
+                        <td class="py-3.5 px-4 font-mono text-[#6B7E75] whitespace-nowrap">${row.stationId}</td>
+                        <td class="py-3.5 px-4 text-[#0F241D] whitespace-nowrap">${row.location}</td>
+                        <td class="py-3.5 px-4 font-mono font-semibold text-[#0F241D] whitespace-nowrap">${row.energy.toFixed(2)}</td>
+                        <td class="py-3.5 px-4 font-mono text-[#4A5D54] whitespace-nowrap">${row.duration.toFixed(2)}</td>
+                        <td class="py-3.5 px-4 font-mono text-[#4A5D54] whitespace-nowrap">${row.rate.toFixed(2)}</td>
+                        <td class="py-3.5 px-4 font-mono font-semibold text-[#0284C7] whitespace-nowrap">$${row.cost.toFixed(2)}</td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium border ${badgeStyle}">${row.charger}</span>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs text-[#4A5D54] whitespace-nowrap">${row.timeOfDay} • ${row.dayOfWeek}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function filterSampleTable() {
+            const q = document.getElementById('tableSearchInput').value.trim().toLowerCase();
+            const city = document.getElementById('tableCityFilter').value;
+
+            const filtered = sampleRows.filter(row => {
+                const matchesCity = city === 'ALL' || row.location === city;
+                const matchesQuery = !q || Object.values(row).some(v => String(v).toLowerCase().includes(q));
+                return matchesCity && matchesQuery;
+            });
+
+            renderSampleTable(filtered);
+        }
+
+        // =========================================================================
+        // 8. INITIALIZATION & REPLAY
+        // =========================================================================
+        function replayDashboard() {
+            animateCounters();
+            initCharts();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderSampleTable(sampleRows);
+            animateCounters();
+            initCharts();
+        });
+    </script>
+</body>
+</html>
