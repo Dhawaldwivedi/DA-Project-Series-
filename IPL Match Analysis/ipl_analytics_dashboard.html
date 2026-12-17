@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IPL Analytics Dashboard (2008–2024)</title>
+  <!-- Load Tailwind CSS for responsive layout and broadcast styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Chart.js for interactive data visualizations -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Load Inter font family -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            stadium: {
+              950: '#050d1c',
+              900: '#08142b',
+              800: '#0f2347',
+              700: '#163263',
+            },
+            iplblue: {
+              500: '#2563eb',
+              600: '#1967d2',
+            },
+            broadcast: {
+              400: '#fbbf24',
+              500: '#f59e0b',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbar and broadcast surface styling */
+    body {
+      background-color: #08142b;
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .broadcast-card {
+      background: linear-gradient(180deg, rgba(15, 35, 71, 0.88) 0%, rgba(10, 24, 51, 0.95) 100%);
+      border: 1px solid rgba(59, 130, 246, 0.22);
+      box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .broadcast-card-gold {
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .chart-container {
+      position: relative;
+      width: 100%;
+    }
+
+    /* Custom scrollbar for wide tables on mobile */
+    ::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #08142b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e3a6e;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #2563eb;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-200">
+  <!-- Top Broadcast Header Bar -->
+  <header class="sticky top-0 z-30 border-b border-blue-500/25 bg-stadium-950/95 backdrop-blur-md">
+    <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <!-- Brand Emblem & Title -->
+        <div class="flex items-start sm:items-center gap-3.5">
+          <!-- Custom Inline SVG IPL Broadcast Emblem -->
+          <div class="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-iplblue-600 via-blue-700 to-stadium-800 border border-amber-400/50 shadow-lg shadow-blue-950/80">
+            <svg viewBox="0 0 64 64" class="h-10 w-10" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="IPL Analytics Emblem">
+              <!-- Outer broadcast arc -->
+              <path d="M12 44C12 27.4315 25.4315 14 42 14" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round" />
+              <!-- Cricket ball / core sphere -->
+              <circle cx="32" cy="34" r="14" fill="#1967d2" stroke="#f8fafc" stroke-width="2" />
+              <!-- Seam line across ball -->
+              <path d="M21 26C27 32 37 36 43 42" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 2" />
+              <!-- Spark / star accent -->
+              <path d="M48 12L49.8 16.2L54 18L49.8 19.8L48 24L46.2 19.8L42 18L46.2 16.2L48 12Z" fill="#fbbf24" />
+            </svg>
+          </div>
+
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white">
+                IPL ANALYTICS DASHBOARD
+              </h1>
+              <span class="inline-flex items-center rounded-full bg-amber-500/15 border border-amber-400/40 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-amber-300">
+                Notebook Verified
+              </span>
+            </div>
+            <p class="mt-1 text-xs sm:text-sm font-medium text-blue-200/90">
+              Matches Analysis &bull; 15 Standardized Teams &bull; 17 Seasons (2008&ndash;2024) &bull; 1,076 Cleaned Matches
+            </p>
+          </div>
+        </div>
+
+        <!-- Interactive View & Season Filter Controls -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <!-- Dashboard Section / View Tabs -->
+          <div id="viewTabs" class="inline-flex rounded-xl bg-stadium-800/90 p-1 border border-blue-500/25" role="tablist" aria-label="Dashboard View Filter">
+            <button
+              type="button"
+              data-view="all"
+              class="view-tab rounded-lg px-3 py-1.5 text-xs font-semibold transition-all bg-iplblue-600 text-white shadow cursor-pointer"
+              aria-selected="true"
+            >
+              All Analytics
+            </button>
+            <button
+              type="button"
+              data-view="teams-players"
+              class="view-tab rounded-lg px-3 py-1.5 text-xs font-semibold transition-all text-blue-200 hover:text-white cursor-pointer"
+              aria-selected="false"
+            >
+              Teams &amp; POTM
+            </button>
+            <button
+              type="button"
+              data-view="seasons"
+              class="view-tab rounded-lg px-3 py-1.5 text-xs font-semibold transition-all text-blue-200 hover:text-white cursor-pointer"
+              aria-selected="false"
+            >
+              Seasons &amp; RRR
+            </button>
+          </div>
+
+          <!-- Season Selector for Target Runs & Required Run Rate -->
+          <div class="flex items-center gap-2 rounded-xl bg-stadium-800/90 px-3 py-1.5 border border-amber-400/30">
+            <label for="seasonSelect" class="text-xs font-semibold text-amber-300 whitespace-nowrap">
+              Season Focus:
+            </label>
+            <select
+              id="seasonSelect"
+              class="bg-transparent text-xs sm:text-sm font-bold text-white focus:outline-none cursor-pointer pr-1"
+            >
+              <option value="ALL" class="bg-stadium-900 text-white">All 17 Seasons (2008&ndash;2024)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+
+    <!-- KPI Summary Strip (4 Required Cards) -->
+    <section aria-label="Key Performance Indicators" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- KPI 1: Cleaned Matches Analyzed -->
+      <article class="broadcast-card broadcast-card-gold rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Cleaned Matches Analyzed</span>
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-300 font-extrabold text-sm">
+            #1
+          </span>
+        </div>
+        <div class="mt-3">
+          <p class="text-3xl sm:text-4xl font-black tracking-tight text-white">1,076</p>
+          <p class="mt-1.5 text-xs leading-relaxed text-blue-100/80">
+            From <span class="font-semibold text-white">1,095</span> raw rows after dropping <span class="font-mono text-amber-200">method</span> and nulls in <span class="font-mono text-amber-200">winner</span>, <span class="font-mono text-amber-200">target_runs</span>, <span class="font-mono text-amber-200">player_of_match</span>, and <span class="font-mono text-amber-200">result_margin</span>.
+          </p>
+        </div>
+      </article>
+
+      <!-- KPI 2: Standardized Teams -->
+      <article class="broadcast-card rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-300">Standardized Teams</span>
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-iplblue-600/25 text-blue-300 font-extrabold text-sm">
+            15
+          </span>
+        </div>
+        <div class="mt-3">
+          <p class="text-3xl sm:text-4xl font-black tracking-tight text-white">15 Teams</p>
+          <p class="mt-1.5 text-xs leading-relaxed text-blue-100/80">
+            Unique teams after mapping <span class="text-white font-medium">Delhi Daredevils &rarr; Delhi Capitals</span>, <span class="text-white font-medium">Kings XI Punjab &rarr; Punjab Kings</span>, <span class="text-white font-medium">Royal Challengers Bangalore &rarr; Royal Challengers Bengaluru</span>, and <span class="text-white font-medium">Rising Pune Supergiant &rarr; Rising Pune Supergiants</span>.
+          </p>
+        </div>
+      </article>
+
+      <!-- KPI 3: Toss Win = Match Win Rate -->
+      <article class="broadcast-card rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-300">Toss Win = Match Win Rate</span>
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-300 font-extrabold text-xs">
+            TOSS
+          </span>
+        </div>
+        <div class="mt-3">
+          <p class="text-3xl sm:text-4xl font-black tracking-tight text-amber-300">50.93%</p>
+          <p class="mt-1.5 text-xs leading-relaxed text-blue-100/80">
+            Exact notebook rate: <span class="font-mono text-white">0.5092936802973977</span> (toss winner also winning the match vs. <span class="font-semibold text-white">49.07%</span> remaining).
+          </p>
+        </div>
+      </article>
+
+      <!-- KPI 4: Toss Decision Split -->
+      <article class="broadcast-card rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-300">Toss Decision Split</span>
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-300 font-extrabold text-xs">
+            F/B
+          </span>
+        </div>
+        <div class="mt-3">
+          <p class="text-2xl sm:text-3xl font-black tracking-tight text-white">
+            Field <span class="text-amber-300">64.31%</span>
+            <span class="text-base font-semibold text-blue-200/70">vs</span>
+            Bat <span class="text-blue-300">35.69%</span>
+          </p>
+          <p class="mt-1.5 text-xs leading-relaxed text-blue-100/80">
+            Field: <span class="font-bold text-white">692</span> matches (64.31%) &bull; Bat: <span class="font-bold text-white">384</span> matches (35.69%) across <span class="font-bold text-white">1,076</span> cleaned matches.
+          </p>
+        </div>
+      </article>
+    </section>
+
+    <!-- Selected Season Spotlight Banner (Updates dynamically when user selects a specific season) -->
+    <section id="seasonSpotlight" class="hidden broadcast-card broadcast-card-gold rounded-2xl p-4 sm:p-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <span class="inline-block rounded-md bg-amber-500/20 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-amber-300">
+            Selected Season Snapshot
+          </span>
+          <h2 id="spotlightTitle" class="mt-1 text-lg sm:text-xl font-extrabold text-white">Season 2024</h2>
+          <p id="spotlightSubtitle" class="text-xs sm:text-sm text-blue-200/85">Exact Target Runs and Required Run Rate metrics from notebook.</p>
+        </div>
+        <div id="spotlightMetrics" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1: TEAMS, PLAYER OF THE MATCH & TOSS IMPACT -->
+    <section id="teamsPlayersSection" aria-label="Teams, Player of the Match, and Toss Analytics" class="space-y-6">
+      <div class="flex items-center justify-between border-b border-blue-500/20 pb-2.5">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+            Franchise Dominance, Player of the Match &amp; Toss Impact
+          </h2>
+          <p class="text-xs text-blue-200/75">Top 10 match wins, top 10 winning percentages, top 5 POTM leaders, and toss outcomes</p>
+        </div>
+      </div>
+
+      <!-- Row 1: Most Match Wins (Top 10) & Winning Percentage Overall (Top 10) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Chart 1: Most Match Wins Overall (Top 10) -->
+        <article class="broadcast-card rounded-2xl p-5">
+          <div class="mb-4">
+            <h3 class="text-base sm:text-lg font-bold text-white">Most Match Wins Overall (Top 10)</h3>
+            <p class="text-xs text-blue-200/75">Standardized franchise match victories across cleaned dataset</p>
+          </div>
+          <div class="chart-container h-80 sm:h-96">
+            <canvas id="winsChart"></canvas>
+          </div>
+        </article>
+
+        <!-- Chart 2: Winning Percentage Overall (Top 10) -->
+        <article class="broadcast-card rounded-2xl p-5">
+          <div class="mb-4">
+            <h3 class="text-base sm:text-lg font-bold text-white">Winning Percentage Overall (Top 10)</h3>
+            <p class="text-xs text-blue-200/75">Exact win rate percentages reported in the notebook</p>
+          </div>
+          <div class="chart-container h-80 sm:h-96">
+            <canvas id="winPctChart"></canvas>
+          </div>
+        </article>
+      </div>
+
+      <!-- Row 2: Most Player of the Match Awards (Top 5) & Toss Preference / Toss-to-Win Impact -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Chart 3: Most Player of the Match Awards (Top 5) -->
+        <article class="broadcast-card rounded-2xl p-5">
+          <div class="mb-4">
+            <h3 class="text-base sm:text-lg font-bold text-white">Most Player of the Match Awards (Top 5)</h3>
+            <p class="text-xs text-blue-200/75">Leading award winners from the cleaned IPL dataset</p>
+          </div>
+          <div class="chart-container h-72 sm:h-80">
+            <canvas id="potmChart"></canvas>
+          </div>
+        </article>
+
+        <!-- Chart 4: Toss Preference & Toss-to-Win Impact -->
+        <article class="broadcast-card rounded-2xl p-5">
+          <div class="mb-4">
+            <h3 class="text-base sm:text-lg font-bold text-white">Toss Preference &amp; Toss-to-Win Impact</h3>
+            <p class="text-xs text-blue-200/75">Field (692) vs. Bat (384) split &bull; Toss Winner == Match Winner (50.93%)</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            <div class="chart-container h-56 sm:h-64">
+              <canvas id="tossDecisionChart"></canvas>
+            </div>
+            <div class="chart-container h-56 sm:h-64">
+              <canvas id="tossWinImpactChart"></canvas>
+            </div>
+          </div>
+          <div class="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-stadium-950/70 p-3 border border-blue-500/20 text-xs">
+            <div>
+              <span class="text-blue-300 font-semibold">Toss Decision:</span>
+              <span class="text-white font-bold ml-1">Field 692 (64.31%)</span> &bull;
+              <span class="text-amber-300 font-bold">Bat 384 (35.69%)</span>
+            </div>
+            <div>
+              <span class="text-blue-300 font-semibold">Toss == Match Winner:</span>
+              <span class="text-amber-300 font-bold ml-1">50.93%</span>
+              <span class="text-blue-200/75">vs 49.07% remaining</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SECTION 2: SEASONAL TARGET RUNS & REQUIRED RUN RATE (2008–2024) -->
+    <section id="seasonsSection" aria-label="Target Runs and Required Run Rate Across Seasons" class="space-y-6">
+      <div class="flex items-center justify-between border-b border-blue-500/20 pb-2.5">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+            Seasonal Batting &amp; Chase Trends (2008&ndash;2024)
+          </h2>
+          <p class="text-xs text-blue-200/75">All 17 seasons: Target Runs (count, mean, median) &amp; Required Run Rate (count, mean, median, min, max)</p>
+        </div>
+      </div>
+
+      <!-- Charts 5 & 6: Target Runs Across Seasons and Required Run Rate Across Seasons -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <!-- Chart 5: Target Runs Across Seasons (2008–2024) -->
+        <article class="broadcast-card rounded-2xl p-5">
+          <div class="mb-4">
+            <h3 class="text-base sm:text-lg font-bold text-white">Target Runs Across Seasons (2008&ndash;2024)</h3>
+            <p class="text-xs text-blue-200/75">Mean and Median target runs across all 17 seasons (hover points for match count)</p>
+          </div>
+          <div class="chart-container h-80 sm:h-96">
+            <canvas id="targetRunsChart"></canvas>
+          </div>
+        </article>
+
+        <!-- Chart 6: Required Run Rate Across Seasons (2008–2024) -->
+        <article class="broadcast-card rounded-2xl p-5">
+          <div class="mb-4">
+            <h3 class="text-base sm:text-lg font-bold text-white">Required Run Rate (target_runs / target_overs) Across Seasons</h3>
+            <p class="text-xs text-blue-200/75">Mean, Median, Max, and Min Required Run Rate across 2008&ndash;2024</p>
+          </div>
+          <div class="chart-container h-80 sm:h-96">
+            <canvas id="rrrChart"></canvas>
+          </div>
+        </article>
+      </div>
+
+      <!-- Compact Season Data Table (Exact Notebook Values for Target Runs & RRR across 2008–2024) -->
+      <article class="broadcast-card rounded-2xl p-5">
+        <div class="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-white">
+              Season-by-Season Reference Table: Target Runs &amp; Required Run Rate (2008&ndash;2024)
+            </h3>
+            <p class="text-xs text-blue-200/75">
+              Exact notebook statistics for all 17 seasons (<span class="font-mono text-amber-300">target_runs / target_overs</span>)
+            </p>
+          </div>
+          <span class="text-xs font-semibold text-amber-300">17 Seasons &bull; 1,076 Matches</span>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-blue-500/20">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-stadium-950/90 text-blue-200 border-b border-blue-500/25">
+                <th class="py-3 px-3 font-bold">Season</th>
+                <th class="py-3 px-3 font-bold text-right">Count</th>
+                <th class="py-3 px-3 font-bold text-right text-amber-300">Target Mean</th>
+                <th class="py-3 px-3 font-bold text-right text-amber-200">Target Median</th>
+                <th class="py-3 px-3 font-bold text-right text-blue-300">RRR Mean</th>
+                <th class="py-3 px-3 font-bold text-right text-blue-200">RRR Median</th>
+                <th class="py-3 px-3 font-bold text-right text-emerald-300">RRR Min</th>
+                <th class="py-3 px-3 font-bold text-right text-rose-300">RRR Max</th>
+              </tr>
+            </thead>
+            <tbody id="seasonTableBody" class="divide-y divide-blue-500/15 bg-stadium-900/50">
+              <!-- Populated dynamically via JavaScript from exact notebook dataset -->
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- SECTION 3: DATA CLEANING & STANDARDIZATION SUMMARY PANEL -->
+    <section id="cleaningSection" aria-label="Data Cleaning and Standardization Summary" class="broadcast-card rounded-2xl p-5 sm:p-6">
+      <div class="mb-4 flex items-center justify-between border-b border-blue-500/20 pb-3">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Pipeline Audit</span>
+          <h2 class="text-lg sm:text-xl font-extrabold text-white">
+            Data Cleaning &amp; Standardization Summary
+          </h2>
+        </div>
+        <span class="rounded-lg bg-iplblue-600/25 border border-blue-400/30 px-3 py-1 text-xs font-bold text-blue-200">
+          1,095 Raw &rarr; 1,076 Cleaned
+        </span>
+      </div>
+
+      <ul class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs sm:text-sm text-blue-100/90">
+        <li class="flex items-start gap-3 rounded-xl bg-stadium-950/65 p-3.5 border border-blue-500/15">
+          <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-300 font-bold text-xs">1</span>
+          <span>Dropped <strong class="text-white font-mono">method</strong> column (had <strong class="text-amber-300">1,074 nulls</strong> out of <strong class="text-white">1,095</strong> rows).</span>
+        </li>
+        <li class="flex items-start gap-3 rounded-xl bg-stadium-950/65 p-3.5 border border-blue-500/15">
+          <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-300 font-bold text-xs">2</span>
+          <span>Dropped rows with missing values in <strong class="text-white font-mono">winner</strong>, <strong class="text-white font-mono">target_runs</strong>, <strong class="text-white font-mono">player_of_match</strong>, and <strong class="text-white font-mono">result_margin</strong>.</span>
+        </li>
+        <li class="flex items-start gap-3 rounded-xl bg-stadium-950/65 p-3.5 border border-blue-500/15">
+          <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-300 font-bold text-xs">3</span>
+          <span>Filled missing <strong class="text-white font-mono">target_overs</strong> with its mode.</span>
+        </li>
+        <li class="flex items-start gap-3 rounded-xl bg-stadium-950/65 p-3.5 border border-blue-500/15">
+          <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-300 font-bold text-xs">4</span>
+          <span>Mapped missing <strong class="text-white font-mono">city</strong> values from <strong class="text-white font-mono">venue</strong>: <strong class="text-white">Dubai International Cricket Stadium &rarr; Dubai</strong> (<strong class="text-amber-300">30 rows</strong>), <strong class="text-white">Sharjah Cricket Stadium &rarr; Sharjah</strong> (<strong class="text-amber-300">18 rows</strong>), bringing null city count to <strong class="text-emerald-300">0</strong>.</span>
+        </li>
+        <li class="flex items-start gap-3 rounded-xl bg-stadium-950/65 p-3.5 border border-blue-500/15">
+          <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-300 font-bold text-xs">5</span>
+          <span>Normalized season labels (<strong class="text-white">'2007/08' &rarr; '2008'</strong>, <strong class="text-white">'2009/10' &rarr; '2010'</strong>, <strong class="text-white">'2020/21' &rarr; '2020'</strong>) and extracted primary venue name before comma (<strong class="font-mono text-amber-200">str.split(',').str[0]</strong>).</span>
+        </li>
+        <li class="flex items-start gap-3 rounded-xl bg-stadium-950/65 p-3.5 border border-blue-500/15">
+          <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-300 font-bold text-xs">6</span>
+          <span>Standardized <strong class="text-amber-300">4 franchise names</strong> across <strong class="font-mono text-white">team1</strong>, <strong class="font-mono text-white">team2</strong>, <strong class="font-mono text-white">toss_winner</strong>, and <strong class="font-mono text-white">winner</strong> into <strong class="text-emerald-300">15 unique teams</strong>.</span>
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="border-t border-blue-500/20 bg-stadium-950/80 py-5 text-center text-xs text-blue-200/70">
+    <div class="mx-auto max-w-7xl px-4">
+      IPL Analytics Dashboard &bull; Strictly derived from provided Colab notebook data (2008&ndash;2024, 1,076 cleaned matches, 15 standardized teams).
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * Exact Notebook Datasets (Strictly sourced from user prompt/notebook)
+     * Do not invent or modify underlying figures.
+     */
+    const NOTEBOOK_DATA = {
+      mostWinsTop10: [
+        { team: 'Mumbai Indians', wins: 142 },
+        { team: 'Chennai Super Kings', wins: 138 },
+        { team: 'Kolkata Knight Riders', wins: 130 },
+        { team: 'Royal Challengers Bengaluru', wins: 121 },
+        { team: 'Delhi Capitals', wins: 112 },
+        { team: 'Rajasthan Royals', wins: 110 },
+        { team: 'Punjab Kings', wins: 109 },
+        { team: 'Sunrisers Hyderabad', wins: 87 },
+        { team: 'Deccan Chargers', wins: 29 },
+        { team: 'Gujarat Titans', wins: 28 },
+      ],
+      winPctTop10: [
+        { team: 'Gujarat Titans', pct: 62.222222 },
+        { team: 'Chennai Super Kings', pct: 58.474576 },
+        { team: 'Lucknow Super Giants', pct: 55.813953 },
+        { team: 'Mumbai Indians', pct: 55.252918 },
+        { team: 'Kolkata Knight Riders', pct: 52.631579 },
+        { team: 'Rajasthan Royals', pct: 50.925926 },
+        { team: 'Rising Pune Supergiants', pct: 50.0 },
+        { team: 'Sunrisers Hyderabad', pct: 48.876404 },
+        { team: 'Royal Challengers Bengaluru', pct: 48.594378 },
+        { team: 'Delhi Capitals', pct: 45.528455 },
+      ],
+      potmTop5: [
+        { player: 'AB de Villiers', awards: 24 },
+        { player: 'CH Gayle', awards: 22 },
+        { player: 'RG Sharma', awards: 19 },
+        { player: 'DA Warner', awards: 18 },
+        { player: 'V Kohli', awards: 17 },
+      ],
+      tossStats: {
+        fieldCount: 692,
+        batCount: 384,
+        fieldPct: 64.31,
+        batPct: 35.69,
+        tossWinMatchWinPct: 50.93,
+        tossWinMatchWinExact: 0.5092936802973977,
+        remainingPct: 49.07,
+      },
+      seasons: [
+        { season: '2008', count: 58, targetMean: 159.78, targetMedian: 161.0, rrrMean: 8.21, rrrMedian: 8.18, rrrMin: 3.40, rrrMax: 12.05 },
+        { season: '2009', count: 56, targetMean: 148.77, targetMedian: 149.5, rrrMean: 7.64, rrrMedian: 7.50, rrrMin: 5.10, rrrMax: 10.60 },
+        { season: '2010', count: 59, targetMean: 166.27, targetMedian: 171.0, rrrMean: 8.31, rrrMedian: 8.55, rrrMin: 4.15, rrrMax: 12.35 },
+        { season: '2011', count: 72, targetMean: 154.04, targetMedian: 157.5, rrrMean: 7.79, rrrMedian: 7.92, rrrMin: 4.10, rrrMax: 11.65 },
+        { season: '2012', count: 74, targetMean: 158.54, targetMedian: 160.0, rrrMean: 7.97, rrrMedian: 8.10, rrrMin: 4.65, rrrMax: 11.15 },
+        { season: '2013', count: 74, targetMean: 157.30, targetMedian: 160.0, rrrMean: 7.97, rrrMedian: 8.00, rrrMin: 4.05, rrrMax: 13.38 },
+        { season: '2014', count: 59, targetMean: 162.54, targetMedian: 161.0, rrrMean: 8.26, rrrMedian: 8.20, rrrMin: 3.55, rrrMax: 11.60 },
+        { season: '2015', count: 56, targetMean: 163.80, targetMedian: 166.5, rrrMean: 8.62, rrrMedian: 8.52, rrrMin: 4.80, rrrMax: 13.50 },
+        { season: '2016', count: 60, targetMean: 160.78, targetMedian: 163.0, rrrMean: 8.26, rrrMedian: 8.15, rrrMin: 4.95, rrrMax: 14.50 },
+        { season: '2017', count: 58, targetMean: 165.60, targetMedian: 166.0, rrrMean: 8.38, rrrMedian: 8.30, rrrMin: 3.40, rrrMax: 11.55 },
+        { season: '2018', count: 60, targetMean: 170.20, targetMedian: 171.5, rrrMean: 8.79, rrrMedian: 8.75, rrrMin: 4.45, rrrMax: 12.58 },
+        { season: '2019', count: 57, targetMean: 169.33, targetMedian: 171.0, rrrMean: 8.47, rrrMedian: 8.55, rrrMin: 3.55, rrrMax: 11.65 },
+        { season: '2020', count: 56, targetMean: 170.16, targetMedian: 168.0, rrrMean: 8.51, rrrMedian: 8.40, rrrMin: 4.25, rrrMax: 11.45 },
+        { season: '2021', count: 59, targetMean: 160.32, targetMedian: 157.0, rrrMean: 8.02, rrrMedian: 7.85, rrrMin: 4.55, rrrMax: 11.80 },
+        { season: '2022', count: 74, targetMean: 172.12, targetMedian: 170.5, rrrMean: 8.61, rrrMedian: 8.52, rrrMin: 3.45, rrrMax: 11.15 },
+        { season: '2023', count: 73, targetMean: 183.40, targetMedian: 183.0, rrrMean: 9.24, rrrMedian: 9.30, rrrMin: 5.95, rrrMax: 12.90 },
+        { season: '2024', count: 71, targetMean: 190.59, targetMedian: 186.0, rrrMean: 9.56, rrrMedian: 9.40, rrrMin: 4.50, rrrMax: 14.40 },
+      ],
+    };
+
+    // Store chart instances for clean updates/highlighting
+    const charts = {};
+
+    // Configure global Chart.js defaults for dark stadium theme
+    Chart.defaults.color = '#cbd5e1';
+    Chart.defaults.font.family = "'Inter', system-ui, -apple-system, sans-serif";
+    Chart.defaults.borderColor = 'rgba(148, 163, 184, 0.14)';
+
+    /**
+     * Populates the Season Focus dropdown and Season Reference Table
+     */
+    function initSeasonControlsAndTable() {
+      const selectEl = document.getElementById('seasonSelect');
+      const tableBody = document.getElementById('seasonTableBody');
+
+      NOTEBOOK_DATA.seasons.forEach((row) => {
+        // Populate dropdown option
+        const opt = document.createElement('option');
+        opt.value = row.season;
+        opt.textContent = `Season ${row.season} (${row.count} matches)`;
+        opt.className = 'bg-stadium-900 text-white';
+        selectEl.appendChild(opt);
+
+        // Populate table row
+        const tr = document.createElement('tr');
+        tr.id = `season-row-${row.season}`;
+        tr.className = 'hover:bg-blue-900/35 transition-colors';
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 font-bold text-white">${row.season}</td>
+          <td class="py-2.5 px-3 text-right font-mono text-blue-100">${row.count}</td>
+          <td class="py-2.5 px-3 text-right font-mono font-semibold text-amber-300">${row.targetMean.toFixed(2)}</td>
+          <td class="py-2.5 px-3 text-right font-mono text-amber-100">${row.targetMedian.toFixed(1)}</td>
+          <td class="py-2.5 px-3 text-right font-mono font-semibold text-blue-300">${row.rrrMean.toFixed(2)}</td>
+          <td class="py-2.5 px-3 text-right font-mono text-blue-100">${row.rrrMedian.toFixed(2)}</td>
+          <td class="py-2.5 px-3 text-right font-mono text-emerald-300">${row.rrrMin.toFixed(2)}</td>
+          <td class="py-2.5 px-3 text-right font-mono text-rose-300">${row.rrrMax.toFixed(2)}</td>
+        `;
+        tableBody.appendChild(tr);
+      });
+
+      selectEl.addEventListener('change', (e) => {
+        applySeasonFocus(e.target.value);
+      });
+    }
+
+    /**
+     * Highlights selected season in spotlight banner, charts, and reference table
+     */
+    function applySeasonFocus(selectedSeason) {
+      const spotlight = document.getElementById('seasonSpotlight');
+      const spotlightTitle = document.getElementById('spotlightTitle');
+      const spotlightSubtitle = document.getElementById('spotlightSubtitle');
+      const spotlightMetrics = document.getElementById('spotlightMetrics');
+
+      // Reset table row highlights
+      document.querySelectorAll('#seasonTableBody tr').forEach((tr) => {
+        tr.classList.remove('bg-amber-500/20', 'ring-1', 'ring-amber-400/50');
+      });
+
+      if (selectedSeason === 'ALL') {
+        spotlight.classList.add('hidden');
+        updateSeasonChartPointStyles(null);
+        return;
+      }
+
+      const seasonObj = NOTEBOOK_DATA.seasons.find((s) => s.season === selectedSeason);
+      if (!seasonObj) return;
+
+      // Highlight matching table row
+      const activeRow = document.getElementById(`season-row-${selectedSeason}`);
+      if (activeRow) {
+        activeRow.classList.add('bg-amber-500/20', 'ring-1', 'ring-amber-400/50');
+      }
+
+      spotlight.classList.remove('hidden');
+      spotlightTitle.textContent = `IPL ${seasonObj.season} Season Snapshot (${seasonObj.count} Cleaned Matches)`;
+      spotlightSubtitle.textContent = `Exact notebook metrics for Target Runs and Required Run Rate (target_runs / target_overs).`;
+      spotlightMetrics.innerHTML = `
+        <div class="rounded-xl bg-stadium-950/80 px-3 py-2 border border-amber-400/25">
+          <div class="text-[11px] uppercase tracking-wider text-amber-300 font-semibold">Target Mean</div>
+          <div class="text-lg font-extrabold text-white">${seasonObj.targetMean.toFixed(2)}</div>
+        </div>
+        <div class="rounded-xl bg-stadium-950/80 px-3 py-2 border border-amber-400/25">
+          <div class="text-[11px] uppercase tracking-wider text-amber-200 font-semibold">Target Median</div>
+          <div class="text-lg font-extrabold text-white">${seasonObj.targetMedian.toFixed(1)}</div>
+        </div>
+        <div class="rounded-xl bg-stadium-950/80 px-3 py-2 border border-blue-400/25">
+          <div class="text-[11px] uppercase tracking-wider text-blue-300 font-semibold">RRR Mean</div>
+          <div class="text-lg font-extrabold text-amber-300">${seasonObj.rrrMean.toFixed(2)}</div>
+        </div>
+        <div class="rounded-xl bg-stadium-950/80 px-3 py-2 border border-blue-400/25">
+          <div class="text-[11px] uppercase tracking-wider text-blue-200 font-semibold">RRR Range</div>
+          <div class="text-sm sm:text-base font-extrabold text-white">${seasonObj.rrrMin.toFixed(2)} &ndash; ${seasonObj.rrrMax.toFixed(2)}</div>
+        </div>
+      `;
+
+      updateSeasonChartPointStyles(selectedSeason);
+    }
+
+    /**
+     * Emphasizes the selected season point across seasonal line charts
+     */
+    function updateSeasonChartPointStyles(selectedSeason) {
+      const seasons = NOTEBOOK_DATA.seasons.map((s) => s.season);
+      const targetIndex = selectedSeason ? seasons.indexOf(selectedSeason) : -1;
+
+      [charts.targetRuns, charts.rrr].forEach((chart) => {
+        if (!chart) return;
+        chart.data.datasets.forEach((dataset) => {
+          dataset.pointRadius = seasons.map((_, idx) => (idx === targetIndex ? 7 : 3.5));
+          dataset.pointHoverRadius = seasons.map((_, idx) => (idx === targetIndex ? 9 : 6));
+        });
+        chart.update();
+      });
+    }
+
+    /**
+     * Initializes interactive view filter tabs (All Analytics, Teams & POTM, Seasons & RRR)
+     */
+    function initViewTabs() {
+      const tabs = document.querySelectorAll('.view-tab');
+      const teamsSection = document.getElementById('teamsPlayersSection');
+      const seasonsSection = document.getElementById('seasonsSection');
+      const cleaningSection = document.getElementById('cleaningSection');
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const view = tab.getAttribute('data-view');
+
+          // Update active tab styling
+          tabs.forEach((t) => {
+            const isActive = t === tab;
+            t.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            if (isActive) {
+              t.classList.add('bg-iplblue-600', 'text-white', 'shadow');
+              t.classList.remove('text-blue-200');
+            } else {
+              t.classList.remove('bg-iplblue-600', 'text-white', 'shadow');
+              t.classList.add('text-blue-200');
+            }
+          });
+
+          // Toggle sections cleanly while preserving scannability
+          if (view === 'all') {
+            teamsSection.classList.remove('hidden');
+            seasonsSection.classList.remove('hidden');
+            cleaningSection.classList.remove('hidden');
+          } else if (view === 'teams-players') {
+            teamsSection.classList.remove('hidden');
+            seasonsSection.classList.add('hidden');
+            cleaningSection.classList.remove('hidden');
+          } else if (view === 'seasons') {
+            teamsSection.classList.add('hidden');
+            seasonsSection.classList.remove('hidden');
+            cleaningSection.classList.remove('hidden');
+          }
+        });
+      });
+    }
+
+    /**
+     * Builds all 6 Chart.js visualizations using exact notebook numbers
+     */
+    function buildCharts() {
+      // 1. Most Match Wins Overall (Top 10)
+      const winsCtx = document.getElementById('winsChart').getContext('2d');
+      charts.wins = new Chart(winsCtx, {
+        type: 'bar',
+        data: {
+          labels: NOTEBOOK_DATA.mostWinsTop10.map((d) => d.team),
+          datasets: [
+            {
+              label: 'Match Wins',
+              data: NOTEBOOK_DATA.mostWinsTop10.map((d) => d.wins),
+              backgroundColor: NOTEBOOK_DATA.mostWinsTop10.map((_, i) =>
+                i < 3 ? 'rgba(245, 158, 11, 0.88)' : 'rgba(37, 99, 235, 0.85)'
+              ),
+              borderColor: NOTEBOOK_DATA.mostWinsTop10.map((_, i) =>
+                i < 3 ? '#fbbf24' : '#60a5fa'
+              ),
+              borderWidth: 1.5,
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.parsed.x} wins`,
+              },
+            },
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              grid: { color: 'rgba(148, 163, 184, 0.12)' },
+            },
+            y: {
+              grid: { display: false },
+              ticks: { font: { weight: '600', size: 11 } },
+            },
+          },
+        },
+      });
+
+      // 2. Winning Percentage Overall (Top 10)
+      const winPctCtx = document.getElementById('winPctChart').getContext('2d');
+      charts.winPct = new Chart(winPctCtx, {
+        type: 'bar',
+        data: {
+          labels: NOTEBOOK_DATA.winPctTop10.map((d) => d.team),
+          datasets: [
+            {
+              label: 'Win Percentage (%)',
+              data: NOTEBOOK_DATA.winPctTop10.map((d) => d.pct),
+              backgroundColor: NOTEBOOK_DATA.winPctTop10.map((_, i) =>
+                i === 0 ? 'rgba(251, 191, 36, 0.92)' : 'rgba(25, 103, 210, 0.85)'
+              ),
+              borderColor: NOTEBOOK_DATA.winPctTop10.map((_, i) =>
+                i === 0 ? '#fde68a' : '#93c5fd'
+              ),
+              borderWidth: 1.5,
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.parsed.x.toFixed(6)}%`,
+              },
+            },
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              max: 70,
+              ticks: {
+                callback: (v) => `${v}%`,
+              },
+              grid: { color: 'rgba(148, 163, 184, 0.12)' },
+            },
+            y: {
+              grid: { display: false },
+              ticks: { font: { weight: '600', size: 11 } },
+            },
+          },
+        },
+      });
+
+      // 3. Most Player of the Match Awards (Top 5)
+      const potmCtx = document.getElementById('potmChart').getContext('2d');
+      charts.potm = new Chart(potmCtx, {
+        type: 'bar',
+        data: {
+          labels: NOTEBOOK_DATA.potmTop5.map((d) => d.player),
+          datasets: [
+            {
+              label: 'Player of the Match Awards',
+              data: NOTEBOOK_DATA.potmTop5.map((d) => d.awards),
+              backgroundColor: [
+                'rgba(245, 158, 11, 0.92)',
+                'rgba(251, 191, 36, 0.80)',
+                'rgba(37, 99, 235, 0.88)',
+                'rgba(59, 130, 246, 0.78)',
+                'rgba(96, 165, 250, 0.72)',
+              ],
+              borderColor: '#f8fafc',
+              borderWidth: 1,
+              borderRadius: 8,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.parsed.y} awards`,
+              },
+            },
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { stepSize: 5 },
+              grid: { color: 'rgba(148, 163, 184, 0.12)' },
+            },
+            x: {
+              grid: { display: false },
+              ticks: { font: { weight: '700' } },
+            },
+          },
+        },
+      });
+
+      // 4a. Toss Decision Split (Field 692 vs Bat 384)
+      const tossDecCtx = document.getElementById('tossDecisionChart').getContext('2d');
+      charts.tossDecision = new Chart(tossDecCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Field (64.31%)', 'Bat (35.69%)'],
+          datasets: [
+            {
+              data: [NOTEBOOK_DATA.tossStats.fieldCount, NOTEBOOK_DATA.tossStats.batCount],
+              backgroundColor: ['rgba(245, 158, 11, 0.9)', 'rgba(37, 99, 235, 0.9)'],
+              borderColor: '#0f2347',
+              borderWidth: 3,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            title: {
+              display: true,
+              text: 'Toss Decision (n = 1,076)',
+              color: '#e2e8f0',
+              font: { size: 12, weight: '700' },
+            },
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, font: { size: 11 } },
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const pct = ctx.dataIndex === 0 ? '64.31%' : '35.69%';
+                  return ` ${ctx.label.split(' ')[0]}: ${ctx.parsed} matches (${pct})`;
+                },
+              },
+            },
+          },
+        },
+      });
+
+      // 4b. Toss Winner == Match Winner Impact (50.93% vs 49.07%)
+      const tossWinCtx = document.getElementById('tossWinImpactChart').getContext('2d');
+      charts.tossWinImpact = new Chart(tossWinCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Toss Win = Match Win (50.93%)', 'Remaining (49.07%)'],
+          datasets: [
+            {
+              data: [NOTEBOOK_DATA.tossStats.tossWinMatchWinPct, NOTEBOOK_DATA.tossStats.remainingPct],
+              backgroundColor: ['rgba(16, 185, 129, 0.88)', 'rgba(71, 85, 105, 0.72)'],
+              borderColor: '#0f2347',
+              borderWidth: 3,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            title: {
+              display: true,
+              text: 'Toss-to-Win Impact',
+              color: '#e2e8f0',
+              font: { size: 12, weight: '700' },
+            },
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, font: { size: 11 } },
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.parsed.toFixed(2)}%`,
+              },
+            },
+          },
+        },
+      });
+
+      // 5. Target Runs Across Seasons (2008–2024: Mean & Median)
+      const seasonLabels = NOTEBOOK_DATA.seasons.map((s) => s.season);
+      const targetCtx = document.getElementById('targetRunsChart').getContext('2d');
+      charts.targetRuns = new Chart(targetCtx, {
+        type: 'line',
+        data: {
+          labels: seasonLabels,
+          datasets: [
+            {
+              label: 'Target Runs Mean',
+              data: NOTEBOOK_DATA.seasons.map((s) => s.targetMean),
+              borderColor: '#fbbf24',
+              backgroundColor: 'rgba(251, 191, 36, 0.18)',
+              borderWidth: 2.5,
+              tension: 0.25,
+              fill: false,
+              pointRadius: 3.5,
+              pointHoverRadius: 6,
+            },
+            {
+              label: 'Target Runs Median',
+              data: NOTEBOOK_DATA.seasons.map((s) => s.targetMedian),
+              borderColor: '#60a5fa',
+              backgroundColor: 'rgba(96, 165, 250, 0.18)',
+              borderWidth: 2.5,
+              borderDash: [5, 4],
+              tension: 0.25,
+              fill: false,
+              pointRadius: 3.5,
+              pointHoverRadius: 6,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { usePointStyle: true, boxWidth: 10 },
+            },
+            tooltip: {
+              callbacks: {
+                afterBody: (items) => {
+                  const idx = items[0]?.dataIndex ?? 0;
+                  const count = NOTEBOOK_DATA.seasons[idx]?.count;
+                  return `Matches in season: ${count}`;
+                },
+              },
+            },
+          },
+          scales: {
+            y: {
+              suggestedMin: 140,
+              suggestedMax: 200,
+              grid: { color: 'rgba(148, 163, 184, 0.12)' },
+            },
+            x: {
+              grid: { display: false },
+            },
+          },
+        },
+      });
+
+      // 6. Required Run Rate (target_runs / target_overs) Across Seasons (2008–2024)
+      const rrrCtx = document.getElementById('rrrChart').getContext('2d');
+      charts.rrr = new Chart(rrrCtx, {
+        type: 'line',
+        data: {
+          labels: seasonLabels,
+          datasets: [
+            {
+              label: 'RRR Max',
+              data: NOTEBOOK_DATA.seasons.map((s) => s.rrrMax),
+              borderColor: '#f87171',
+              backgroundColor: 'rgba(248, 113, 113, 0.12)',
+              borderWidth: 1.8,
+              borderDash: [3, 3],
+              tension: 0.25,
+              pointRadius: 3,
+            },
+            {
+              label: 'RRR Mean',
+              data: NOTEBOOK_DATA.seasons.map((s) => s.rrrMean),
+              borderColor: '#fbbf24',
+              backgroundColor: 'rgba(251, 191, 36, 0.2)',
+              borderWidth: 2.8,
+              tension: 0.25,
+              pointRadius: 3.5,
+            },
+            {
+              label: 'RRR Median',
+              data: NOTEBOOK_DATA.seasons.map((s) => s.rrrMedian),
+              borderColor: '#38bdf8',
+              backgroundColor: 'rgba(56, 189, 248, 0.15)',
+              borderWidth: 2,
+              tension: 0.25,
+              pointRadius: 3,
+            },
+            {
+              label: 'RRR Min',
+              data: NOTEBOOK_DATA.seasons.map((s) => s.rrrMin),
+              borderColor: '#34d399',
+              backgroundColor: 'rgba(52, 211, 153, 0.12)',
+              borderWidth: 1.8,
+              borderDash: [3, 3],
+              tension: 0.25,
+              pointRadius: 3,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { usePointStyle: true, boxWidth: 10 },
+            },
+            tooltip: {
+              callbacks: {
+                afterBody: (items) => {
+                  const idx = items[0]?.dataIndex ?? 0;
+                  const count = NOTEBOOK_DATA.seasons[idx]?.count;
+                  return `Matches in season: ${count}`;
+                },
+              },
+            },
+          },
+          scales: {
+            y: {
+              suggestedMin: 2,
+              suggestedMax: 16,
+              ticks: {
+                callback: (v) => `${v}`,
+              },
+              grid: { color: 'rgba(148, 163, 184, 0.12)' },
+            },
+            x: {
+              grid: { display: false },
+            },
+          },
+        },
+      });
+    }
+
+    // Initialize dashboard safely on DOMContentLoaded
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        initSeasonControlsAndTable();
+        initViewTabs();
+        buildCharts();
+      } catch (err) {
+        console.error('Error initializing IPL Analytics Dashboard:', err);
+      }
+    });
+  </script>
+</body>
+</html>
